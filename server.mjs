@@ -91,7 +91,7 @@ export async function login(code, fetchFn = fetch) {
   const tok = await (await fetchFn("https://discord.com/api/oauth2/token", { method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id, client_secret, grant_type: "authorization_code", code: String(code) }) })).json();
-  if (!tok.access_token) throw new Error("Discord did not accept the login");
+  if (!tok.access_token) throw new Error(`Discord did not accept the login (${String(tok.error || "no token").slice(0, 40)})`);
   const u = await (await fetchFn("https://discord.com/api/users/@me", { headers: { authorization: `Bearer ${tok.access_token}` } })).json();
   if (!/^\d{1,20}$/.test(u.id || "")) throw new Error("could not read the Discord user");
   const sid = randomUUID(), now = Date.now();
