@@ -1,15 +1,16 @@
 // Serves the quiz page, with a random question in its Discord/OpenGraph link preview,
 // and a Discord app: /quiz posts a question, "Answer" opens a text box, the reply says right or wrong.
-// No dependencies. Env: PORT (3000), DISCORD_PUBLIC_KEY (enables /interactions),
+// Diagrams are sent to Discord as PNG (rendered with resvg). Env: PORT (3000), DISCORD_PUBLIC_KEY (enables /interactions),
 // DISCORD_APP_ID + DISCORD_TOKEN (registers the /quiz command at start-up).
 import http from "node:http";
 import { readFileSync } from "node:fs";
 import { createPublicKey, verify } from "node:crypto";
+import { Resvg } from "@resvg/resvg-js";
 
 export const HTML = readFileSync(new URL("index.html", import.meta.url), "utf8");
 new Function(HTML.match(/<script id="quiz">([\s\S]*?)<\/script>/)[1])();
 export const QZ = globalThis.QZ;
-const { GROUPS, card, newCid, idsIn, grade, isMulti } = QZ;
+const { GROUPS, card, newCid, idsIn, grade, isMulti, drawExec, drawOps } = QZ;
 const NAME = Object.fromEntries(GROUPS.map(g => [g.id, g.name]));
 
 /* ── text ── */
@@ -28,27 +29,42 @@ const cut = (s, n) => s.length <= n ? s : s.slice(0, n - 1) + "…";
 const cutBytes = (s, n) => Buffer.byteLength(s) <= n ? s : Buffer.from(s).subarray(0, n - 3).toString().replace(/\uFFFD+$/, "") + "…";
 const esc = s => s.replace(/[&<>"]/g, c => `&${{ "&": "amp", "<": "lt", ">": "gt", '"': "quot" }[c]};`);
 
-// A random card without a diagram (Discord cannot show the SVG ones).
 export function pick(gid = "all") {
-  const ids = idsIn(Object.hasOwn(NAME, gid) ? gid : "all");
-  for (let i = 0; ; i++) {
-    if (i > 1000) throw new Error(`no card without a diagram in ${gid}`);
-    const cid = newCid(ids[Math.floor(Math.random() * ids.length)]), q = card(cid);
-    if (!q.x && !q.ops) return { cid, q };
-  }
+  const ids = idsIn(Object.hasOwn(NAME, gid) ? gid : "all"), cid = newCid(ids[Math.floor(Math.random() * ids.length)]);
+  return { cid, q: card(cid) };
 }
+
+/* ── diagrams: Discord cannot show SVG, so the page's SVG is rendered to PNG ── */
+const svgOf = q => q.x ? drawExec(q.x) : q.ops ? drawOps(q.ops) : null;
+const imgUrl = (base, cid) => `${base}/img/${encodeURIComponent(cid)}.png`;
+const ZOOM = 2, PAD = 16;
+export function png(q) {
+  const svg = svgOf(q);
+  if (!svg) return null;
+  const s = svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ').replace(/currentColor/g, "#1d1c1a")
+    .replace(/viewBox="0 0 ([\d.]+) ([\d.]+)" width="[\d.]+" height="[\d.]+"/, (_, w, h) =>   // white margin around the drawing
+      `viewBox="-${PAD} -${PAD} ${+w + 2 * PAD} ${+h + 2 * PAD}" width="${+w + 2 * PAD}" height="${+h + 2 * PAD}"`)
+    .replace(/style="stroke:var\(--card\)"/g, 'stroke="#ffffff"').replace(/class="mono"/g, 'font-family="monospace"');
+  return new Resvg(s, { background: "#ffffff", fitTo: { mode: "zoom", value: ZOOM },
+    font: { defaultFontFamily: "DejaVu Sans", sansSerifFamily: "DejaVu Sans", monospaceFamily: "DejaVu Sans Mono" } }).render().asPng();
+}
+const imgSize = q => { const [, w, h] = svgOf(q).match(/width="([\d.]+)" height="([\d.]+)"/); return [Math.round((+w + 2 * PAD) * ZOOM), Math.round((+h + 2 * PAD) * ZOOM)]; };
 
 /* ── link preview ── */
 export function page(base) {
   const { cid, q } = pick(), link = `${base}/?q=${encodeURIComponent(cid)}`;
+  const img = svgOf(q) && imgUrl(base, cid), [w, h] = img ? imgSize(q) : [];
   const embed = { type: 17, accent_color: 0x2d5bd7, components: [
-    { type: 10, content: cutBytes(`**${NAME[q.t]}** · ${q.s}\n\n${question(q)}`, 2200) },
+    { type: 10, content: cutBytes(`**${NAME[q.t]}** · ${q.s}\n\n${question(q)}`, 2000) },
+    ...(img ? [{ type: 12, items: [{ media: { url: img } }] }] : []),
     { type: 1, components: [{ type: 2, style: 5, label: "Answer it", url: link }] }] };
   return HTML.replace("</head>", `<meta property="og:site_name" content="IKT433 quiz">
 <meta property="og:title" content="${esc(cutBytes(NAME[q.t], 70))}">
 <meta property="og:description" content="${esc(cutBytes(question(q, true), 340))}">
 <meta property="og:url" content="${esc(link)}">
-<meta name="theme-color" content="#2d5bd7">
+<meta name="theme-color" content="#2d5bd7">${img ? `
+<meta property="og:image" content="${esc(img)}"><meta property="og:image:width" content="${w}"><meta property="og:image:height" content="${h}">
+<meta name="twitter:card" content="summary_large_image">` : ""}
 <script id="discord:component-embed" type="application/json">${JSON.stringify(embed).replace(/</g, "\\u003c")}</script>
 </head>`);
 }
@@ -57,13 +73,14 @@ export function page(base) {
 // custom_id: "<action>|<chapter>|<card id>"; a = open answer box, m = answer submitted, n = next question
 function ask(gid, base) {
   const { cid, q } = pick(gid);
-  return { embeds: [{ title: cut(`${NAME[q.t]} · ${q.s}`, 256), description: cut(question(q), 4000), color: 0x2d5bd7 }],
+  return { embeds: [{ title: cut(`${NAME[q.t]} · ${q.s}`, 256), description: cut(question(q), 4000), color: 0x2d5bd7,
+      ...(svgOf(q) ? { image: { url: imgUrl(base, cid) } } : {}) }],
     components: [{ type: 1, components: [
       { type: 2, style: 1, label: "Answer", custom_id: `a|${gid}|${cid}` },
       { type: 2, style: 5, label: "Open on the site", url: `${base}/?q=${encodeURIComponent(cid)}` }] }] };
 }
 const modal = (gid, cid, q) => ({ custom_id: `m|${gid}|${cid}`, title: cut(`IKT433 · ${q.s}`, 45), components: [
-  { type: 10, content: cut(question(q), 3800) },
+  { type: 10, content: cut(question(q) + (svgOf(q) ? "\n\n*The diagram is in the message above.*" : ""), 3800) },
   { type: 18, label: "Your answer", description: q.pts ? "A few sentences; the key points are checked" : isMulti(q) ? "Separate the answers with commas" : "Short answer",
     component: { type: 4, custom_id: "answer", style: 2, required: true, max_length: 2000 } }] });
 const value = cs => { for (const c of cs || []) { const v = c.custom_id === "answer" ? c.value : value(c.components || (c.component && [c.component])); if (v != null) return v; } };
@@ -125,6 +142,11 @@ if (import.meta.main) {
       });
     } else if ((req.method === "GET" || req.method === "HEAD") && (path === "/" || path === "/index.html")) {
       send(200, page(base), "text/html; charset=utf-8");
+    } else if (req.method === "GET" && /^\/img\/[^/]+\.png$/.test(path)) {
+      let img = null;
+      try { const q = card(decodeURIComponent(path.slice(5, -4))); img = q && png(q); } catch {}
+      if (!img) return send(404, "not found", "text/plain");
+      res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=86400" }); res.end(img);
     } else send(404, "not found", "text/plain");
   }).listen(+process.env.PORT || 3000);
 }

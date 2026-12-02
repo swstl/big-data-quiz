@@ -1,0 +1,11 @@
+{
+  "name": "big-data-quiz",
+  "private": true,
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node check.mjs"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}

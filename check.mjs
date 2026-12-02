@@ -3,7 +3,7 @@
 // every generator must produce self-consistent questions; clock maths must match the teacher's tables.
 import assert from "node:assert";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { QZ, md, page, pick, interact } from "./server.mjs";
+import { QZ, md, page, pick, interact, png } from "./server.mjs";
 const { Q, G, GROUPS, SID, grade, execRun, idsIn, card, newCid, A3X, M19X } = QZ;
 const GRADERS = ["n", "k", "seq", "rel", "pts"];
 let bad = 0;
@@ -83,6 +83,24 @@ for (let i = 0; i < 300; i++) {
   if (Buffer.byteLength(desc) > 350 || Buffer.byteLength(json) > 3000 || JSON.parse(json).type !== 17) { fail("link preview over the limits"); break; }
 }
 for (const g of GROUPS) pick(g.id);
+
+// server: every diagram card renders to a PNG for Discord, and its preview/message points at it
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+for (const q of [...Q.filter(q => q.x || q.ops), ...Array.from({ length: 30 }, () => card(newCid("g:lamportExec")))]) {
+  const img = png(q);
+  if (!img || !img.subarray(0, 4).equals(PNG) || img.length < 2000) { fail(`diagram PNG failed for ${q.s}`); break; }
+}
+if (png(Q.find(q => !q.x && !q.ops))) fail("PNG for a card without a diagram");
+{
+  let seen = 0;
+  for (let i = 0; i < 400 && seen < 3; i++) {
+    const h = page("https://example.test");
+    if (!h.includes('"type":12')) continue;
+    seen++;
+    if (!/og:image" content="https:\/\/example\.test\/img\/[^"]+\.png"/.test(h) || !h.includes("summary_large_image")) fail("diagram preview has no og:image");
+  }
+  if (!seen) fail("no diagram card in 400 previews");
+}
 
 // server: Discord interactions end to end, signed with a throwaway key
 const { publicKey, privateKey } = generateKeyPairSync("ed25519");

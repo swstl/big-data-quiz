@@ -8,9 +8,9 @@ Flip-card practice quiz for IKT433 Distributed and Big Data Systems.
 - Calculation cards (Lamport/vector clocks, NTP, quorums, availability, Raft votes, FedAvg, ...) get new numbers every time.
 - `/?q=<card id>` opens one specific card.
 
-The quiz is all in `index.html`. `server.mjs` serves it (Node, no dependencies) and adds:
+The quiz is all in `index.html` and works as a plain static page. `server.mjs` serves it (Node) and adds:
 
-- **Link previews**: pasting the link in Discord (or anywhere that reads Open Graph tags) shows a random question with an "Answer it" button. Discord caches a preview for about 30 minutes per URL, so add something like `?2` to get a new question sooner.
+- **Link previews**: pasting the link in Discord (or anywhere that reads Open Graph tags) shows a random question with an "Answer it" button. Diagrams are rendered to PNG (`/img/<card id>.png`, using resvg) because Discord cannot show SVG. Discord caches a preview for about 30 minutes per URL, so add something like `?2` to get a new question sooner.
 - **Discord app**: `/quiz [chapter]` posts a question. "Answer" opens a text box, and the reply (only visible to you) says right or wrong, with the answer and why.
 
 ## Check
@@ -19,12 +19,12 @@ The quiz is all in `index.html`. `server.mjs` serves it (Node, no dependencies) 
 node check.mjs
 ```
 
-Verifies that every card accepts its own answer and rejects nonsense, that the clock maths matches the worked examples, that every card belongs to a chapter, and that link previews and Discord replies stay inside Discord's limits.
+Run `npm install` first. Verifies that every card accepts its own answer and rejects nonsense, that the clock maths matches the worked examples, that every card belongs to a chapter, and that link previews and Discord replies stay inside Discord's limits.
 
 ## Run
 
 ```sh
-docker compose up --build    # or: node server.mjs   (port 3000)
+docker compose up --build    # or: npm install && node server.mjs   (port 3000)
 ```
 
 ## Discord app setup

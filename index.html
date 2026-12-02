@@ -4,16 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IKT433 quiz</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='17' y='5' width='40' height='50' rx='11' fill='%2391acf0' transform='rotate(12 37 30)'/><rect x='7' y='10' width='40' height='50' rx='11' fill='%232d5bd7'/><text x='27' y='47' font-family='system-ui,Arial,sans-serif' font-size='34' font-weight='800' fill='white' text-anchor='middle'>?</text></svg>">
 <style>
-  :root { --bg:#f4f1ea; --card:#fffdf8; --ink:#1d1c1a; --mute:#6b675f; --line:#d9d3c7; --ok:#1f7a4d; --bad:#b3261e; --acc:#2d5bd7; }
+  :root { --shadow:rgba(40,32,20,.16); --bg:#f4f1ea; --card:#fffdf8; --ink:#1d1c1a; --mute:#6b675f; --line:#d9d3c7; --ok:#1f7a4d; --bad:#b3261e; --acc:#2d5bd7; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#16171a; --card:#212226; --ink:#ecebe7; --mute:#9a978f; --line:#3a3b40; --ok:#4cc38a; --bad:#ff6b5e; --acc:#7aa2ff; }
+    :root { --shadow:rgba(0,0,0,.55); --bg:#16171a; --card:#24262b; --ink:#ecebe7; --mute:#9a978f; --line:#3a3b40; --ok:#4cc38a; --bad:#ff6b5e; --acc:#7aa2ff; }
   }
   * { box-sizing: border-box; }
+  [hidden] { display:none !important; }
   html, body { margin:0; min-height:100%; background:var(--bg); color:var(--ink);
     font:17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   .layout { display:grid; grid-template-columns:290px minmax(0, 1fr); min-height:100vh; }
-  main { width:100%; max-width:720px; margin:0 auto; padding:5vh 18px 40px; display:flex; flex-direction:column; gap:14px; }
+  main { width:100%; max-width:660px; margin:0 auto; padding:5vh 18px 40px; display:flex; flex-direction:column; gap:14px; }
   aside { position:sticky; top:0; height:100vh; overflow-y:auto; padding:22px 12px; border-right:1px solid var(--line);
     background:color-mix(in srgb, var(--card) 50%, var(--bg)); }
   aside h1 { font-size:16px; margin:0 8px 2px; }
@@ -27,7 +29,7 @@
   .grp .sc { color:var(--mute); font-size:12.5px; font-variant-numeric:tabular-nums; }
   .bar { grid-column:2 / 4; display:flex; height:5px; border-radius:3px; overflow:hidden; background:var(--line); }
   .bar i { height:100%; } .bar .r { background:var(--ok); } .bar .t { background:var(--bad); opacity:.5; }
-  #reset { margin:14px 8px 0; padding:6px 10px; font-size:12.5px; font-weight:500; color:var(--mute); }
+  #reset, #undo { display:block; margin:14px 8px 0; padding:6px 10px; font-size:12.5px; font-weight:500; color:var(--mute); }
   #override { margin-top:10px; padding:5px 12px; font-size:13px; font-weight:500; color:var(--mute); }
   @media (max-width: 860px) {
     .layout { grid-template-columns:1fr; }
@@ -35,16 +37,23 @@
     #groups { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; }
     .grp { min-width:210px; border-color:var(--line); }
     aside .hint { display:none; }
-    #reset { margin:8px 0 0; }
+    #reset, #undo { margin:8px 0 0; }
   }
   .meta { display:flex; justify-content:space-between; gap:10px; color:var(--mute); font-size:13px; letter-spacing:.02em; }
-  .scene { perspective:1600px; }
-  .card { display:grid; transition:transform .6s cubic-bezier(.3,.7,.2,1); transform-style:preserve-3d; }
+  .scene { perspective:1800px; position:relative; isolation:isolate; margin-bottom:12px; transition:transform .35s ease; }
+  .scene::after { content:""; position:absolute; z-index:-1; left:9%; right:9%; bottom:-22px; height:34px; border-radius:50%;
+    background:var(--shadow); filter:blur(20px); transition:transform .35s ease, opacity .35s ease; }
+  .scene:hover { transform:translateY(-4px); }
+  .scene:hover::after { transform:translateY(4px) scaleX(.94); opacity:.75; }
+  .card { display:grid; aspect-ratio:6 / 5; transition:transform .6s cubic-bezier(.3,.7,.2,1); transform-style:preserve-3d; }
   .card.flipped { transform:rotateY(180deg); }
-  .face { grid-area:1/1; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:26px 28px;
-    box-shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 30px rgba(0,0,0,.07); backface-visibility:hidden; -webkit-backface-visibility:hidden; min-height:220px; }
+  .face { grid-area:1/1; background:linear-gradient(165deg, color-mix(in srgb, var(--card) 92%, #fff), var(--card) 55%);
+    border:1px solid color-mix(in srgb, var(--line) 60%, transparent); border-radius:30px; padding:36px 38px;
+    box-shadow:inset 0 1px 0 color-mix(in srgb, #fff 45%, transparent), 0 1px 2px var(--shadow), 0 18px 40px -18px var(--shadow);
+    backface-visibility:hidden; -webkit-backface-visibility:hidden; }
+  .front { display:flex; flex-direction:column; justify-content:center; }
   .back { transform:rotateY(180deg); }
-  #q { font-size:19px; }
+  #q { font-size:20px; line-height:1.55; }
   #q p { margin:0 0 .6em; }
   pre, .mono { font:14px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
   pre { background:var(--bg); border-radius:8px; padding:10px 12px; overflow-x:auto; margin:.6em 0; }
@@ -58,15 +67,16 @@
   #pts { margin:6px 0 0; padding-left:0; list-style:none; }
   #pts li::before { content:"✗ "; color:var(--bad); font-weight:700; }
   #pts li.hit::before { content:"✓ "; color:var(--ok); }
-  textarea { width:100%; resize:vertical; min-height:54px; padding:12px 14px; border-radius:12px; border:1px solid var(--line);
+  textarea { width:100%; resize:vertical; min-height:54px; padding:13px 16px; border-radius:18px; border:1px solid var(--line);
     background:var(--card); color:var(--ink); font:inherit; }
   textarea:focus { outline:2px solid var(--acc); outline-offset:1px; }
   .row { display:flex; gap:10px; justify-content:flex-end; align-items:center; }
   .row small { margin-right:auto; color:var(--mute); }
-  button { white-space:nowrap; font:inherit; font-weight:600; padding:10px 20px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+  button { white-space:nowrap; font:inherit; font-weight:600; padding:10px 20px; border-radius:14px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
   button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
   button:disabled { opacity:.45; cursor:default; }
-  @media (prefers-reduced-motion: reduce) { .card { transition:none; } }
+  @media (prefers-reduced-motion: reduce) { .card, .scene, .scene::after { transition:none; } }
+  @media (max-width: 520px) { .face { padding:26px 24px; border-radius:24px; } .card { aspect-ratio:auto; min-height:300px; } }
 </style>
 </head>
 <body>
@@ -75,6 +85,7 @@
   <h1>IKT433 quiz</h1>
   <p class="hint">Pick a chapter. Bars: green = answered right at least once, red = tried but not right yet.</p>
   <nav id="groups"></nav>
+  <button type="button" id="undo" hidden></button>
   <button type="button" id="reset">Reset progress</button>
 </aside>
 <main>
@@ -1112,7 +1123,7 @@ const isMulti = q => (Array.isArray(q.n) && q.n.length > 1) || (q.k && q.k.lengt
 
 const KEY = "ikt433-quiz-v2";
 function load() {
-  const st = { sel: "all", right: {}, tried: {}, decks: {} };
+  const st = { sel: "all", right: {}, tried: {}, decks: {}, manual: [] };   // manual: "I was right" clicks, newest last, for undo
   try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
   if (!GROUPS.some(g => g.id === st.sel)) st.sel = "all";
   return st;
@@ -1134,7 +1145,7 @@ function score(st, gid) {
   return { total: ids.length, right: ids.filter(id => st.right[id]).length, tried: ids.filter(id => st.tried[id] && !st.right[id]).length };
 }
 
-globalThis.QZ = { Q, G, GROUPS, SID, grade, execRun, norm, nums, rels, idsIn, card, newCid, isMulti, A3X, M19X };
+globalThis.QZ = { Q, G, GROUPS, SID, grade, execRun, norm, nums, rels, idsIn, card, newCid, isMulti, drawExec, drawOps, A3X, M19X };
 
 if (typeof document !== "undefined") {
   const $ = id => document.getElementById(id);
@@ -1152,13 +1163,34 @@ if (typeof document !== "undefined") {
     }).join("");
   }
   renderSide();
+  // "I was right, count it" can be undone: on the card (button toggles) or later from the sidebar (newest first)
+  let counted = false;
+  function showUndo() {
+    const n = st.manual.length;
+    $("undo").hidden = !n;
+    if (n) $("undo").textContent = `Undo last “I was right” (${n})`;
+  }
+  function uncount(i) {
+    const [m] = st.manual.splice(i, 1);
+    if (m.prev) st.right[m.id] = 1; else delete st.right[m.id];
+    if (m.id === id && counted) setCounted(false);
+    save(st); renderSide(); showUndo();
+  }
+  function setCounted(on) {
+    counted = on;
+    $("verdict").textContent = on ? "✓ Counted as correct" : "✗ Not quite";
+    $("verdict").className = on ? "ok" : "bad";
+    $("override").textContent = on ? "Undo, it was wrong" : "I was right, count it";
+  }
+  showUndo();
+  $("undo").addEventListener("click", () => uncount(st.manual.length - 1));
   document.querySelector(".grp.sel").scrollIntoView({ block: "nearest", inline: "center" });
   $("groups").addEventListener("click", e => {
     const b = e.target.closest(".grp");
     if (b) { st.sel = b.dataset.g; save(st); next(); }
   });
   $("reset").addEventListener("click", () => {
-    if ($("reset").dataset.armed) { st.right = {}; st.tried = {}; save(st); renderSide(); delete $("reset").dataset.armed; $("reset").textContent = "Progress cleared"; return; }
+    if ($("reset").dataset.armed) { st.right = {}; st.tried = {}; st.manual = []; save(st); renderSide(); delete $("reset").dataset.armed; $("reset").textContent = "Progress cleared"; return; }
     $("reset").dataset.armed = 1; $("reset").textContent = "Click again to clear all progress";
   });
 
@@ -1191,8 +1223,9 @@ if (typeof document !== "undefined") {
     $("next").focus();
   }
   $("override").addEventListener("click", () => {
-    st.right[id] = 1; save(st); renderSide();
-    $("verdict").textContent = "✓ Counted as correct"; $("verdict").className = "ok"; $("override").hidden = true; $("next").focus();
+    if (counted) uncount(st.manual.findLastIndex(m => m.id === id));
+    else { st.manual.push({ id, prev: st.right[id] || 0 }); st.right[id] = 1; setCounted(true); save(st); renderSide(); showUndo(); }
+    $("next").focus();
   });
   $("f").addEventListener("submit", check);
   $("in").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) check(e); });
