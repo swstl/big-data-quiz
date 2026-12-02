@@ -1,12 +1,10 @@
 // Sanity check for the quiz page: node check.mjs
 // Every static question must accept its own shown answer (A) and reject blank/nonsense input;
 // every generator must produce self-consistent questions; clock maths must match the teacher's tables.
-import { readFileSync } from "node:fs";
 import assert from "node:assert";
-const html = readFileSync(new URL("index.html", import.meta.url), "utf8");
-const src = html.match(/<script id="quiz">([\s\S]*?)<\/script>/)[1];
-new Function(src)();
-const { Q, G, GROUPS, SID, grade, execRun, idsIn, A3X, M19X } = globalThis.QZ;
+import { generateKeyPairSync, sign } from "node:crypto";
+import { QZ, md, page, pick, interact } from "./server.mjs";
+const { Q, G, GROUPS, SID, grade, execRun, idsIn, card, newCid, A3X, M19X } = QZ;
 const GRADERS = ["n", "k", "seq", "rel", "pts"];
 let bad = 0;
 const fail = (msg) => { bad++; console.error("FAIL", msg); };
@@ -70,6 +68,50 @@ for (const [name, g] of Object.entries(G)) if (!chapters.has(g().t)) fail(`gen $
 const sizes = GROUPS.map(g => `${g.id}:${idsIn(g.id).length}`);
 for (const g of GROUPS) if (!idsIn(g.id).length) fail(`group ${g.id} is empty`);
 if (idsIn("mock").length < 30) fail("mock group too small");
+
+// generated cards are reproducible from their id (links and Discord buttons rely on it)
+for (const name of Object.keys(G)) {
+  const cid = newCid("g:" + name);
+  if (JSON.stringify(card(cid)) !== JSON.stringify(card(cid))) fail(`gen ${name}: same seed gave different cards`);
+}
+if (card("g:constructor:1") || card("g:ntp:x") || card("s:nope")) fail("card() accepts bad ids");
+
+// server: link preview within Discord's limits
+for (let i = 0; i < 300; i++) {
+  const h = page("https://example.test");
+  const desc = h.match(/og:description" content="([^"]*)"/)[1], json = h.match(/component-embed" type="application\/json">(.*?)<\/script>/)[1];
+  if (Buffer.byteLength(desc) > 350 || Buffer.byteLength(json) > 3000 || JSON.parse(json).type !== 17) { fail("link preview over the limits"); break; }
+}
+for (const g of GROUPS) pick(g.id);
+
+// server: Discord interactions end to end, signed with a throwaway key
+const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+const call = (body, good = true) => {
+  const raw = Buffer.from(JSON.stringify(body)), ts = "1700000000";
+  const sig = sign(null, Buffer.concat([Buffer.from(ts), good ? raw : Buffer.from("x")]), privateKey).toString("hex");
+  return interact(raw, { "x-signature-timestamp": ts, "x-signature-ed25519": sig }, "https://example.test", publicKey);
+};
+assert.deepEqual(call({ type: 1 }), [200, { type: 1 }]);
+assert.equal(call({ type: 1 }, false)[0], 401);
+assert.equal(interact(Buffer.from("{}"), {}, "", null)[0], 404);
+let plainWrong = 0;
+for (let i = 0; i < 300; i++) {
+  const gid = GROUPS[i % GROUPS.length].id;
+  const [, msg] = call({ type: 2, data: { name: "quiz", options: gid === "all" ? [] : [{ name: "chapter", value: gid }] } });
+  const e = msg.data.embeds[0], ans = msg.data.components[0].components[0];
+  if (msg.type !== 4 || e.title.length > 256 || e.description.length > 4096 || ans.custom_id.length > 100) { fail("question message over the limits"); break; }
+  const [, mod] = call({ type: 3, data: { custom_id: ans.custom_id } });
+  if (mod.type !== 9 || mod.data.title.length > 45 || mod.data.components[0].content.length > 4000) { fail("modal over the limits"); break; }
+  const cid = ans.custom_id.split("|")[2], q = card(cid), typed = md(q.A, true);
+  const submit = v => call({ type: 5, data: { custom_id: mod.data.custom_id, components: [{ type: 10, id: 1 }, { type: 18, id: 2, component: { type: 4, custom_id: "answer", value: v } }] } })[1];
+  const right = submit(typed), wrong = submit("banana");
+  if (right.data.embeds[0].title !== "✓ Correct") plainWrong++, plainWrong < 4 && fail(`Discord: plain-text answer rejected for ${q.s}: ${typed}`);
+  if (wrong.data.embeds[0].title !== "✗ Not quite" || !(wrong.data.flags & 64)) { fail("Discord: wrong answer not marked wrong"); break; }
+  if (right.data.embeds[0].fields.some(f => !f.value || f.value.length > 1024)) { fail("result field over the limits"); break; }
+  const nx = call({ type: 3, data: { custom_id: right.data.components[0].components[0].custom_id } })[1];
+  if (nx.type !== 4 || !nx.data.embeds) { fail("next question failed"); break; }
+}
+if (call({ type: 3, data: { custom_id: "a|all|s:gone" } })[1].data.flags !== 64) fail("stale card not handled");
 
 if (bad) { console.error(`${bad} problem(s)`); process.exit(1); }
 console.log(`ok: ${Q.length} fixed questions, ${Object.keys(G).length} generators; cards per group ${sizes.join(" ")}`);

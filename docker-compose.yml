@@ -2,3 +2,7 @@ services:
   quiz:
     build: .
     restart: unless-stopped
+    environment:
+      - DISCORD_PUBLIC_KEY=${DISCORD_PUBLIC_KEY:-}
+      - DISCORD_APP_ID=${DISCORD_APP_ID:-}
+      - DISCORD_TOKEN=${DISCORD_TOKEN:-}
