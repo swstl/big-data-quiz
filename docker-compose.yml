@@ -1,0 +1,4 @@
+services:
+  quiz:
+    build: .
+    restart: unless-stopped

@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IKT433 quiz</title>
+<style>
+  :root { --bg:#f4f1ea; --card:#fffdf8; --ink:#1d1c1a; --mute:#6b675f; --line:#d9d3c7; --ok:#1f7a4d; --bad:#b3261e; --acc:#2d5bd7; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16171a; --card:#212226; --ink:#ecebe7; --mute:#9a978f; --line:#3a3b40; --ok:#4cc38a; --bad:#ff6b5e; --acc:#7aa2ff; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; min-height:100%; background:var(--bg); color:var(--ink);
+    font:17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .layout { display:grid; grid-template-columns:290px minmax(0, 1fr); min-height:100vh; }
+  main { width:100%; max-width:720px; margin:0 auto; padding:5vh 18px 40px; display:flex; flex-direction:column; gap:14px; }
+  aside { position:sticky; top:0; height:100vh; overflow-y:auto; padding:22px 12px; border-right:1px solid var(--line);
+    background:color-mix(in srgb, var(--card) 50%, var(--bg)); }
+  aside h1 { font-size:16px; margin:0 8px 2px; }
+  aside .hint { color:var(--mute); font-size:12px; line-height:1.4; margin:0 8px 12px; }
+  .grp { display:grid; grid-template-columns:20px 1fr auto; gap:3px 8px; align-items:center; width:100%; text-align:left;
+    padding:8px 10px; margin:1px 0; font-size:14px; font-weight:500; line-height:1.3; border-color:transparent; background:transparent; }
+  .grp:hover { background:var(--card); border-color:var(--line); }
+  .grp.sel { background:var(--card); border-color:var(--acc); box-shadow:inset 3px 0 0 var(--acc); }
+  .grp .num { color:var(--mute); font-size:12.5px; font-variant-numeric:tabular-nums; }
+  .grp small { display:block; color:var(--mute); font-size:11.5px; font-weight:400; }
+  .grp .sc { color:var(--mute); font-size:12.5px; font-variant-numeric:tabular-nums; }
+  .bar { grid-column:2 / 4; display:flex; height:5px; border-radius:3px; overflow:hidden; background:var(--line); }
+  .bar i { height:100%; } .bar .r { background:var(--ok); } .bar .t { background:var(--bad); opacity:.5; }
+  #reset { margin:14px 8px 0; padding:6px 10px; font-size:12.5px; font-weight:500; color:var(--mute); }
+  #override { margin-top:10px; padding:5px 12px; font-size:13px; font-weight:500; color:var(--mute); }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns:1fr; }
+    aside { position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); padding:12px; }
+    #groups { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; }
+    .grp { min-width:210px; border-color:var(--line); white-space:normal; }
+    aside .hint { display:none; }
+    #reset { margin:8px 0 0; }
+  }
+  .meta { display:flex; justify-content:space-between; gap:10px; color:var(--mute); font-size:13px; letter-spacing:.02em; }
+  .scene { perspective:1600px; }
+  .card { display:grid; transition:transform .6s cubic-bezier(.3,.7,.2,1); transform-style:preserve-3d; }
+  .card.flipped { transform:rotateY(180deg); }
+  .face { grid-area:1/1; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:26px 28px;
+    box-shadow:0 1px 2px rgba(0,0,0,.05), 0 8px 30px rgba(0,0,0,.07); backface-visibility:hidden; -webkit-backface-visibility:hidden; min-height:220px; }
+  .back { transform:rotateY(180deg); }
+  #q { font-size:19px; }
+  #q p { margin:0 0 .6em; }
+  pre, .mono { font:14px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  pre { background:var(--bg); border-radius:8px; padding:10px 12px; overflow-x:auto; margin:.6em 0; }
+  svg { display:block; margin:.6em auto; max-width:100%; height:auto; color:var(--ink); }
+  #verdict { font-size:24px; font-weight:700; margin-bottom:8px; }
+  #verdict.ok { color:var(--ok); } #verdict.bad { color:var(--bad); }
+  .lbl { color:var(--mute); font-size:12px; text-transform:uppercase; letter-spacing:.06em; margin-top:12px; }
+  #yours { white-space:pre-wrap; color:var(--mute); }
+  #ans { font-weight:600; }
+  #ex { margin-top:4px; }
+  #pts { margin:6px 0 0; padding-left:0; list-style:none; }
+  #pts li::before { content:"✗ "; color:var(--bad); font-weight:700; }
+  #pts li.hit::before { content:"✓ "; color:var(--ok); }
+  textarea { width:100%; resize:vertical; min-height:54px; padding:12px 14px; border-radius:12px; border:1px solid var(--line);
+    background:var(--card); color:var(--ink); font:inherit; }
+  textarea:focus { outline:2px solid var(--acc); outline-offset:1px; }
+  .row { display:flex; gap:10px; justify-content:flex-end; align-items:center; }
+  .row small { margin-right:auto; color:var(--mute); }
+  button { white-space:nowrap; font:inherit; font-weight:600; padding:10px 20px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
+  button:disabled { opacity:.45; cursor:default; }
+  @media (prefers-reduced-motion: reduce) { .card { transition:none; } }
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <h1>IKT433 quiz</h1>
+  <p class="hint">Pick a chapter. Bars: green = answered right at least once, red = tried but not right yet.</p>
+  <nav id="groups"></nav>
+  <button type="button" id="reset">Reset progress</button>
+</aside>
+<main>
+  <div class="meta"><span id="topic"></span><span id="src"></span></div>
+  <div class="scene">
+    <div class="card" id="card">
+      <div class="face front"><div id="q"></div></div>
+      <div class="face back">
+        <div id="verdict"></div>
+        <button type="button" id="override" hidden>I was right, count it</button>
+        <div class="lbl">Your answer</div><div id="yours"></div>
+        <div class="lbl">Answer</div><div id="ans"></div>
+        <ul id="pts"></ul>
+        <div class="lbl">Why</div><div id="ex"></div>
+      </div>
+    </div>
+  </div>
+  <form id="f">
+    <textarea id="in" rows="2" autofocus></textarea>
+    <div class="row">
+      <small id="left"></small>
+      <button type="submit" id="check" class="primary">Check</button>
+      <button type="button" id="next" disabled>Next →</button>
+    </div>
+  </form>
+</main>
+</div>
+
+<script id="quiz">
+/* Question format (all fields optional except t, s, q, A):
+   t topic key, s source, q question (HTML), A answer shown on the back (must itself grade as correct), ex explanation.
+   Grading, every field present must pass:
+     n   number or array of numbers (tol = absolute tolerance; non-integers default to 1 % relative)
+     k   array of groups; each group "alt|alt", every group must match (word-start prefix; "x$" or a number = whole word)
+     not group that must NOT match
+     seq tokens in order, e.g. "p q r s" (al = alias map)
+     rel array of 'ab' | 'ba' | 'c' (a→b, b→a, concurrent)
+     pts [[label, group], ...] key points; need = how many must match (default all); shown as a checklist
+   x  execution for a space-time diagram: "m1:B>A m2:C>B m1 ..." ("m1:B>A" = B sends m1 to A, bare "m1" = it is received)
+   ops linearizability history drawn as intervals */
+const GROUPS = [
+  { id:"all", name:"All questions" },
+  { id:"mock", name:"Mock exam", sub:"Part A and Part B" },
+  { id:"i", n:1, name:"Introduction, availability & RPC", sub:"Chapter 1 · Assignment 1" },
+  { id:"m", n:2, name:"System models", sub:"Chapter 2 · Assignment 2" },
+  { id:"c", n:3, name:"Time & clocks", sub:"Chapter 3 · Assignment 3" },
+  { id:"b", n:4, name:"Broadcast", sub:"Chapter 4 · Assignment 4" },
+  { id:"r", n:5, name:"Replication", sub:"Chapter 5 · Assignment 5" },
+  { id:"l", n:6, name:"2PC & linearizability", sub:"Chapter 6 · Assignment 6" },
+  { id:"k", n:7, name:"Consensus & Raft", sub:"Chapter 7 · Assignment 7" },
+  { id:"e", n:8, name:"Eventual consistency & CRDTs", sub:"Chapter 8 · Assignment 8" },
+  { id:"f", n:9, name:"ML systems & FedAvg", sub:"Papers · Part B" } ];
+const T = Object.fromEntries(GROUPS.filter(g => g.n).map(g => [g.id, g.name]));
+
+const A3X = "m1:A>B m2:A>C m3:A>D m1 m4:B>D m5:B>C m2 m3 m4 m5 m6:C>D m7:C>A m9:C>B m6 m7 m8:A>B m8 m9";
+const M19X = "m1:B>A m2:C>B m1 m2 m4:B>C m3:A>C m4 m3";
+const RAFT_LOGS = `index      1      2      3      4
+node A   m1,1   m2,1
+node B   m1,1   m4,2   m5,2   m6,2
+node C   m1,1   m4,2   m7,3
+(each entry is message,term)`;
+const LIN_OPS = [
+  {c:"D", s:2,  e:14, l:"set(x, 0)"}, {c:"B", s:8,  e:22, l:"get(x) → 1"}, {c:"A", s:10, e:30, l:"set(x, 1)"},
+  {c:"C", s:16, e:28, l:"get(x) → 1"}, {c:"B", s:32, e:44, l:"cas(x, 1, 2) → true"}, {c:"C", s:38, e:50, l:"get(x) → 2"},
+  {c:"D", s:48, e:60, l:"cas(x, 0, 3) → false"}, {c:"C", s:54, e:84, l:"cas(x, 2, 4) → true"}, {c:"A", s:58, e:70, l:"get(x) → 4"},
+  {c:"B", s:76, e:94, l:"get(x) → 2"} ];
+
+const Q = [
+/* ───────────── Mock exam, Part A ───────────── */
+{t:"i", s:"Mock Q1", q:"A 100-byte message from Europe to Australia arrives about 100 ms after it is sent. Which property of the link is that delay? A van full of hard drives delivers 50 TB in about one day. Which property does the van have a very high value of?",
+ k:["latenc","bandw"], A:"Latency; bandwidth",
+ ex:"Latency is the time until a message arrives; bandwidth is the volume of data per unit time. The van has very high latency (a day) but very high bandwidth: 50 TB per day is several Gbit/s."},
+{t:"i", s:"Mock Q2 · Assignment 1 · 2b", q:"A payment service runs on one database node. The team adds a second, <em>idle</em> replica and changes nothing else. Why is the original node still a single point of failure? What else is needed?",
+ pts:[["Failure detection","detect|monitor|heartbeat|notice|timeout"],["Replica kept up to date","up to date|sync|replicat|stale|current|copy"],["Failover that moves clients to the replica","failover|fail over|switch|redirect|move|rout|promot|take over|takes over"]], need:2,
+ A:"Nothing detects the failure, keeps the replica up to date, or fails clients over to it. You need failure detection, a replica that is kept up to date, and failover that redirects clients.",
+ ex:"A SPOF is a part whose failure stops the whole system. An idle spare changes nothing by itself: something must detect that the primary failed, the spare must hold current data, and clients must be moved over (failover)."},
+{t:"m", s:"Mock Q3", q:"Two generals communicate only by messengers, and any messenger may be captured. They must attack at the same time or not at all. Can any protocol guarantee that both attack together?",
+ k:["no$|not|impossib|cannot|can t|never|none"], A:"No. No protocol can guarantee it.",
+ ex:"Whatever message is sent last, its sender cannot know whether it arrived, so its decision cannot depend on it. More messengers or acknowledgements reduce the risk but never remove it."},
+{t:"m", s:"Mock Q4", q:"Describe an <em>eventually perfect</em> failure detector.",
+ pts:[["May be wrong for a while","wrong|mistak|incorrect|false|temporar|for a while|initial|slow"],["From some point on it suspects exactly the crashed nodes","eventual|from some point|after some|later|ultimate|in the end"]],
+ A:"It may be wrong for a while (suspect a slow node, or miss a crash), but from some point on it suspects exactly the crashed nodes.",
+ ex:"A perfect detector (never wrong) is only possible in a synchronous system. In a partially synchronous system the best is eventually perfect."},
+{t:"m", s:"Mock Q4 (reverse)", q:"Which failure detector may make mistakes for a while, but from some point on suspects a node if and only if it has crashed?",
+ k:["eventually perfect|diamond p"], A:"An eventually perfect failure detector (◇P)", ex:"It is the strongest timeout-based detector possible in a partially synchronous system."},
+{t:"c", s:"Mock Q5 · Assignment 3 · 1a", q:"During a leap second smear, timestamps from a smeared clock and a non-smeared clock are compared. How large can the difference between them get?",
+ k:["half|0.5|500"], A:"Up to half a second (0.5 s)",
+ ex:"Smearing spreads the extra second over many hours. Against a non-smearing clock the gap grows to 0.5 s in the middle of the smear, so a latency computed across the two can even come out negative."},
+{t:"c", s:"Mock Q6", q:"V(a) = ⟨2,0,1⟩ and V(b) = ⟨2,1,1⟩. V(c) = ⟨3,0,0⟩ and V(d) = ⟨1,2,0⟩. What is the relation between a and b, and between c and d?",
+ k:["a hb b|a before b|a happens before b|a precedes b|a causes b","conc|parallel|neither|independent"], not:"b hb a|b before a", A:"a → b; c ∥ d (concurrent)",
+ ex:"⟨2,0,1⟩ ≤ ⟨2,1,1⟩ entry by entry and they differ, so a → b. For c and d, 3 > 1 but 0 < 2, so neither is ≤ the other: concurrent."},
+{t:"b", s:"Mock Q7", q:"In eager reliable broadcast, the first time a node receives a message it forwards it to every other node. Why?",
+ k:["crash|fail|dies"], A:"So the message still reaches every non-crashed node if the sender crashes part-way through sending.",
+ ex:"A sender may crash after reaching only some nodes; forwarding makes the broadcast reliable. Cost: O(n²) messages, and no ordering guarantee."},
+{t:"b", s:"Mock Q8 · Assignment 4 · 3b", q:"A message broker (like Kafka in the 2011 paper) stores each message on a single broker with no replication. A crashed broker makes its unconsumed messages unavailable. What is the strongest broadcast guarantee this system can claim?",
+ k:["best"], A:"Best-effort broadcast",
+ ex:"Reliable broadcast requires every non-crashed node to eventually deliver every message; a broker crash breaks that. Causal and total order build on reliable, so they are ruled out too."},
+{t:"r", s:"Mock Q9", q:"Replica X stores {k ↦ (t3, true)} and replica Y stores {k ↦ (t5, false)}, where false marks a tombstone and t3 &lt; t5. What do both replicas store after anti-entropy? Without tombstones, what could anti-entropy not tell apart?",
+ k:["t5|t 5","not yet creat|never creat|never exist|not creat|not exist|creat|existed"], A:"{k ↦ (t5, false)}: k stays deleted. Without tombstones it cannot tell a deleted key from one that was not yet created.",
+ ex:"Anti-entropy keeps the record with the later timestamp per key. Without the tombstone, Y has no entry and X's old value would be copied back."},
+{t:"r", s:"Mock Q10", q:"Two clients concurrently write different values to the same key. The replicas resolve the conflict with last-writer-wins timestamps. What happens to the two writes?",
+ k:["great|high|larg|later|latest|bigg|newest|last","discard|lost|drop|overwrit|thrown|ignor|silent|lose|disappear|vanish"], A:"The write with the greater timestamp takes effect; the other is silently discarded.",
+ ex:"All replicas pick the same winner, so they converge, but one client's write is lost without any error."},
+{t:"l", s:"Mock Q11", q:"State the real-time guarantee that linearizability gives about two operations.",
+ pts:[["One operation finishes before another starts","finish|complet|end|return|before|after"],["The later one must see its effect (or a later one)","see|observ|reflect|visible|effect|newer|later value|at least"]],
+ A:"If one operation finishes before another starts, the later operation must see the effect of the earlier one (or of something later).",
+ ex:"It is about real time as seen by an outside observer, needs no synchronised clocks, and is not the same as serializability."},
+{t:"l", s:"Mock Q12", q:"Compare atomic commit and consensus: when must atomic commit abort, and what does consensus need to decide?",
+ pts:[["Atomic commit aborts if any node votes abort (or crashes)","any|one|single|veto|unanim|every|all"],["Consensus decides as long as a quorum (majority) is working","quorum|majority"]],
+ A:"In atomic commit one abort vote (or a crashed participant) forces abort. Consensus can still decide while a quorum is working.",
+ ex:"Consensus only has to pick one of the proposed values and tolerates crashed nodes up to a minority."},
+{t:"k", s:"Mock Q13", q:"Why does Raft choose each node's election timeout at random?",
+ k:["split|several|multiple|same time|simultan|at once|collision|tie|compet|two candidates|both"], A:"So it is unlikely that several nodes become candidates at once and split the vote.",
+ ex:"With equal timeouts nodes would often time out together and nobody would win. The log check decides who may win; the randomness only reduces competition."},
+{t:"k", s:"Mock Q14", q:"A Raft leader with currentTerm = 3 receives a LogResponse carrying term 5. What does it set currentTerm to, and what role does it take?",
+ k:["5$","follower"], A:"currentTerm = 5, and it becomes a follower (votedFor := null)",
+ ex:"Any node that sees a higher term adopts it and steps down to follower: a newer election has happened."},
+{t:"e", s:"Mock Q15", q:"Two users share the text “bc”. User 1 inserts “a” at index 0. At the same time, user 2 inserts “d” at index 2. Each then applies the other's operation unchanged, by index. Which texts do they end with, and how do text CRDTs avoid this?",
+ pts:[["User 1 ends with “abdc”","abdc"],["User 2 ends with “abcd”","abcd"],["Text CRDTs give each character a unique identifier","unique|identif|id$|ids$|position"]],
+ A:"User 1: “abdc”, user 2: “abcd”. Text CRDTs give every character a unique identifier (position) so an insertion means the same thing everywhere.",
+ ex:"User 1 has “abc” and inserts d at index 2 → “abdc”. User 2 has “bcd” and inserts a at 0 → “abcd”. User 1's insertion shifted the indexes."},
+{t:"e", s:"Mock Q16", q:"Which two properties together define strong eventual consistency?",
+ pts:[["Eventual delivery: every update reaches every non-faulty replica","deliver|process|receiv|propagat|reach"],["Convergence: same set of updates ⇒ same state","same state|converg|identical|same set"]],
+ A:"Eventual delivery (every update made at one non-faulty replica is eventually processed by all non-faulty replicas) and convergence (replicas that processed the same set of updates are in the same state).",
+ ex:"It does not require the same order everywhere and does not promise that a read returns the latest write."},
+{t:"i", s:"Mock Q17a", q:"A video-conferencing SLA promises 99.95% availability per month. A 30-day month has 43,200 minutes. What is the most downtime allowed per month (minutes)?",
+ n:21.6, A:"21.6 minutes", ex:"100% − 99.95% = 0.05% = 0.0005; 0.0005 × 43,200 = 21.6 min."},
+{t:"i", s:"Mock Q17b", q:"With RPC, through what can information flow back to the caller? And is location transparency (a remote call that looks exactly like a local one) fully achievable?",
+ k:["return|another rpc|rpc$|reply|response","not|no$|cannot|isn t|impossib"], A:"Only through the return value or another RPC. Location transparency is not fully achievable, because an RPC can time out or fail partially.",
+ ex:"An RPC cannot mutate the caller's memory. A local call never times out; after an RPC timeout the client cannot know whether the server executed the call."},
+{t:"i", s:"Mock Q17c", q:"A client retries an RPC after a timeout, without any request IDs. The retry is safe only if the called function is …?",
+ k:["idempot"], A:"Idempotent", ex:"Executing it twice must have the same effect as once. Deterministic is not enough: an increment is deterministic, but running it twice adds 2."},
+{t:"m", s:"Mock Q18a", q:"An RPC adds money to an account; the client retries until it gets a response. The server must make each request take effect only once. What does the client attach to each request, and what does the server keep a record of?",
+ k:["unique|uuid|id$|ids$|identif|nonce","execut|process|seen|handl|already|done|complet|record|remember|stor|track"], A:"A unique request ID, reused in every retry; the server records the IDs of requests it has already executed.",
+ ex:"A duplicate ID is ignored and the earlier response is sent again. This makes the operation effectively idempotent."},
+{t:"m", s:"Mock Q18b", q:"The server keeps its record of executed request IDs in memory only. It crashes, recovers, and receives a retry of a request it executed before the crash. What happens, and what fixes it?",
+ k:["twice|again|second|duplicat|re execut|reexecut|double","disk|stable|persist|durabl|non volatile|nonvolatile"], A:"It executes the request a second time; keeping the record in stable storage (disk) fixes it.",
+ ex:"In the crash-recovery model memory is lost on a crash, so the dedup record must be on disk."},
+{t:"m", s:"Mock Q18c", q:"Crash-stop nodes. For each network, what is the strongest timeout-based failure detector possible?<br>(1) Links never lose messages, every message arrives within 100 ms, a node never pauses more than 50 ms.<br>(2) Messages usually arrive within 100 ms but sometimes take minutes, and no one knows the bound in advance.",
+ seq:"perfect eventually perfect", A:"(1) perfect, (2) eventually perfect",
+ ex:"A perfect detector needs a synchronous crash-stop system with reliable links (network 1). Network 2 is partially synchronous: a timeout can fire for a merely slow node."},
+{t:"c", s:"Mock Q19a", x:M19X, q:"Three nodes follow the Lamport clock algorithm; all clocks start at 0 and every dot is a send or receive. Give the Lamport timestamps of send(m3) at A, send(m4) at B and receive(m3) at C.",
+ n:[3,3,5], A:"3, 3, 5",
+ ex:"B: send(m1)=1, receive(m2)=max(1,1)+1=2, send(m4)=3. C: send(m2)=1, receive(m4)=max(1,3)+1=4, receive(m3)=max(4,3)+1=5. A: receive(m1)=max(0,1)+1=2, send(m3)=3."},
+{t:"c", s:"Mock Q19b", x:M19X, q:"Same diagram. For each pair, give the relation (a → b, b → a, or a ∥ b):<br>(1) a = send(m2), b = send(m3)<br>(2) a = receive(m3) at C, b = send(m2)<br>(3) a = send(m1), b = receive(m3) at C",
+ rel:["c","ba","ab"], A:"(1) a ∥ b, (2) b → a, (3) a → b",
+ ex:"(1) No chain links send(m2) and send(m3), even though L = 1 &lt; 3. (2) Both on C, send(m2) first. (3) send(m1) → receive(m1) → send(m3) → receive(m3)."},
+{t:"b", s:"Mock Q20a", q:"Nodes A, B, C run the causal broadcast algorithm. Vectors are ⟨A,B,C⟩. p by A with deps ⟨0,0,0⟩; q by B with deps ⟨1,0,0⟩; r by A with deps ⟨1,1,0⟩; s by B with deps ⟨2,1,0⟩. C has delivered nothing and receives them in the order s, r, q, p. In which order does C deliver them?",
+ seq:"p q r s", A:"p, q, r, s",
+ ex:"A message is deliverable once deps ≤ delivered. Each message depends on the one before, so C buffers s, r, q and delivers all four in one pass when p arrives."},
+{t:"b", s:"Mock Q20b", q:"Same scenario: after delivering p, q, r, s, node C broadcasts its first message t. What deps vector ⟨A,B,C⟩ is attached to t?",
+ n:[2,2,0], A:"⟨2, 2, 0⟩", ex:"delivered at C is ⟨2,2,0⟩ (two from A, two from B); deps[C] := sendSeq = 0."},
+{t:"b", s:"Mock Q20c", q:"Same four messages (p, r from A; q, s from B; A delivered q before broadcasting r). Classify each delivery order as “FIFO and causal”, “FIFO but not causal” or “not FIFO”:<br>(1) p, r, q, s<br>(2) p, s, q, r",
+ seq:"fifo not causal not fifo", A:"(1) FIFO but not causal, (2) not FIFO",
+ ex:"(1) Each sender's messages are in order, but r comes before q although r was broadcast after q was delivered at A. (2) B's s comes before B's q."},
+{t:"r", s:"Mock Q21a", q:"Replicas A and B both start with x = 3. Concurrent updates: u1 is x := x + 2 and u2 is x := 2x. A applies u1 then u2; B applies u2 then u1. What is x at A and at B?",
+ n:[10,8], A:"A: 10, B: 8", ex:"A: (3 + 2)·2 = 10. B: 3·2 + 2 = 8. They disagree because u1 and u2 do not commute."},
+{t:"r", s:"Mock Q21b", q:"Do these pairs of updates commute? Answer yes or no for each, in order:<br>(1) x := x + 2 and x := x + 5<br>(2) x := x + 2 and x := 2x<br>(3) S := S ∪ {a} and S := S ∪ {b}",
+ seq:"yes no yes", A:"yes, no, yes", ex:"Two additions commute; addition and doubling do not; set unions commute."},
+{t:"r", s:"Mock Q21c", q:"Replicas must apply u1 (x := x + 2) and u2 (x := 2x), which are concurrent, and end in the same state. What is the weakest broadcast that guarantees this?",
+ k:["total"], A:"Total order broadcast", ex:"The updates do not commute, so every replica must apply them in the same order. Causal broadcast leaves concurrent messages in any order."},
+{t:"l", s:"Mock Q22a", q:"A separate coordinator runs two-phase commit with three participants P, Q, R. Counting prepare messages, replies to prepare, and decision messages, how many messages are exchanged if all reply ok?",
+ n:9, A:"9", ex:"3 prepares + 3 replies + 3 decisions = 9 (3n in general)."},
+{t:"l", s:"Mock Q22b", q:"Two-phase commit. Coordinator's decision (commit or abort) in each case:<br>(1) P, Q and R all reply ok<br>(2) Q replies that it must abort<br>(3) R crashes before replying and the timeout expires",
+ seq:"commit abort abort", A:"commit, abort, abort", ex:"Commit only if every participant replies ok; abort on any abort vote or any timeout."},
+{t:"l", s:"Mock Q22c", q:"In 2PC, what must each participant do before it replies ok to prepare?",
+ pts:[["Write the transaction's updates to disk","disk|durabl|persist|log|stable"],["Check integrity constraints","constraint|check|integrit|validat"],["Keep holding its locks","lock"]], need:2,
+ A:"Write the transaction's updates to disk and check its constraints, while keeping its locks.",
+ ex:"After ok it must be able to commit for certain even after a crash, so it cannot commit locally or release locks yet."},
+{t:"k", s:"Mock Q23a", q:"Raft, five nodes. D has currentTerm = 4, votedFor = null, 6 log entries, last entry term 3. It receives, in order, (VoteRequest, cId, cTerm, cLogLength, cLogTerm):<br>(i) (B, 5, 6, 3)<br>(ii) (C, 5, 7, 3)<br>(iii) (E, 6, 5, 3)<br>After all three, what are D's currentTerm and votedFor?",
+ k:["6$","null|none|nobody|no one|nil|noone"], A:"currentTerm = 6, votedFor = null",
+ ex:"(i) term 5 > 4 → term 5, votedFor null; logOk (3 = 3, 6 ≥ 6) → vote B. (ii) same term, already voted for B → refuse. (iii) term 6 > 5 → term 6, votedFor null; 5 &lt; 6 entries → logOk fails → refuse."},
+{t:"k", s:"Mock Q23b", q:"Same Raft scenario (D: term 4, 6 entries, last term 3; requests (i) B,5,6,3 (ii) C,5,7,3 (iii) E,6,5,3). Does D grant or refuse each vote?",
+ seq:"granted refused refused", al:{grant:"granted",grants:"granted",refuse:"refused",refuses:"refused",yes:"granted",no:"refused",denied:"refused"}, A:"(i) granted, (ii) refused, (iii) refused",
+ ex:"(ii) is refused because D already voted for B in term 5; (iii) because E's log is shorter with the same last term."},
+{t:"k", s:"Mock Q23c", q:"A network partition splits five Raft nodes into {A, B} and {C, D, E}. On which side can a new leader be elected?",
+ k:["c d e|cde|3 node|three|majority|larger|bigger"], not:"both|neither", A:"Only on the {C, D, E} side",
+ ex:"A candidate needs ⌈(5+1)/2⌉ = 3 votes. {A, B} makes no progress until the partition heals: liveness suffers, safety holds."},
+{t:"e", s:"Mock Q24a", q:"Operation-based LWW map CRDT, Lamport timestamps (counter, nodeId), ties broken A &lt; B &lt; C. o1 = (set, (1,A), “colour”, “red”), o2 = (set, (2,B), “colour”, “blue”). Replica C delivers o2 then o1. Value of “colour” at C?",
+ k:["blue"], not:"both|red and|and red", A:"“blue”", ex:"(1,A) &lt; (2,B), so o1 is ignored. Delivery order does not matter; the timestamp decides."},
+{t:"e", s:"Mock Q24b", q:"Same LWW map: o3 = (set, (2,C), “size”, “M”), o4 = (set, (2,A), “size”, “S”); ties broken A &lt; B &lt; C. After every replica delivers all operations in any order, what is “size”?",
+ k:["m$|medium"], not:"both", A:"“M”", ex:"Same counter 2, so node IDs break the tie: (2,A) &lt; (2,C), so o3 wins everywhere."},
+{t:"e", s:"Mock Q24c", q:"Same LWW map, but o4 = (set, (3,A), “size”, “S”) instead, against o3 = (set, (2,C), “size”, “M”). What is “size” at every replica?",
+ k:["s$|small"], not:"both", A:"“S”", ex:"The counter is compared first: 3 > 2, so o4 wins before node IDs matter."},
+
+/* ───────────── Mock exam, Part B ───────────── */
+{t:"f", s:"Mock Q25a (Part B)", q:"<p>40 private hospitals train a lung-scan model with FedAvg: each round the server sends w<sub>t</sub> to a sample of hospitals, each trains locally and returns w<sup>k</sup><sub>t+1</sub>, and the server averages them weighted by each hospital's data size.</p><p><b>A corrupted model.</b> One hospital (bug or attack) returns a model with extreme parameter values. Explain the harm using the FedAvg averaging rule and what the paper says; propose and justify a defence with the course's fault models; name one limitation. (≤ 200 words)</p>",
+ pts:[["Weighted sum: one extreme model moves the average arbitrarily far","weight|sum|average|mean|n k|arbitrar"],["Paper lists corrupted updates as out of scope","scope|paper|not address|leaves|future|beyond"],["Byzantine fault model","byzantin"],["Vote needing > 2/3 with n ≥ 3f+1, or reject outliers (Krum/median)","3 f|2 3|two third|vote|outlier|krum|median|reject|trimmed"],["A limitation","limitation|subtl|non iid|extra round|key manag|cost|slow|overhead"]], need:3,
+ A:"Problem: w<sub>t+1</sub> = Σ (n<sub>k</sub>/m<sub>t</sub>)·w<sub>k</sub> is a weighted sum, so one extreme model moves it arbitrarily far (a big hospital pulls harder). The FedAvg paper lists clients that send corrupted updates as out of scope. Solution: send the candidate to the hospitals, each tests it on held-out scans and returns a signed vote; adopt it only with more than two-thirds yes, else keep w<sub>t</sub> (or reject outlier models, Krum). Justify: a corrupted hospital is Byzantine; with n ≥ 3f + 1 the f faulty ones can neither pass a bad model nor block a good one; 40 hospitals tolerate 13; signatures stop forged votes. Limitation: a subtly bad model can pass every test, and non-IID data can make honest hospitals vote no.",
+ ex:"Marking: problem 2, solution 1, justification 1, limitation 1."},
+{t:"c", s:"Mock Q25b (Part B)", q:"<p>FedAvg hospitals (see 25a). Each hospital keeps patient records and training on separate servers with NTP-synchronised quartz clocks.</p><p><b>Consent withdrawal.</b> A patient withdraws consent at about the moment the training server starts round t. Why can't the two servers' timestamps always decide whether round t used the patient's scans? What does the FedAvg paper say about changing client data? Propose a reliable way to decide, justify it with time/ordering concepts, and name a limitation. (≤ 200 words)</p>",
+ pts:[["Clock skew remains between the quartz clocks","skew|drift|differ|offset|out of sync|not perfectly"],["Paper assumes a fixed local dataset; changing data is out of scope","fixed|scope|chang"],["Request/reply or version number (or Lamport/vector clocks) creates happens-before","happens before|request|version|lamport|vector|causal|logical"],["A limitation","limitation|already used|influence|extra message|wait|down|grow"]], need:3,
+ A:"Problem: separate quartz clocks keep some skew even with NTP, so two events closer together than the skew can get timestamps in the wrong order. The paper assumes each client has a fixed local dataset and lists datasets that change (data added and deleted) as out of scope. Solution: before each run the training server requests the current consent list from the records server, which numbers each version; the run records the version it used. Justify: the request and reply create a happens-before relation, so every withdrawal recorded before the reply is in the list, whatever the clocks say; a later withdrawal applies from the next run (Lamport or vector clocks also work). Limitation: scans already used stay in the global model; an extra message per run, and training waits if the records server is down.",
+ ex:"Marking: problem 1, solution 2, justification 1, limitation 1."},
+{t:"l", s:"Mock Q25c (Part B)", q:"<p>FedAvg hospitals (see 25a).</p><p><b>Releasing a new version.</b> Regulators require that either every hospital adopts a new model version or none does. Why is this hard when messages can be lost and hospitals can crash? Propose a protocol that makes all hospitals decide the same, justify it, and name a limitation. (≤ 200 words)</p>",
+ pts:[["Atomic commitment; lost messages/crashes can leave hospitals split","atomic commit|lost|crash|two generals|split|inconsistent"],["Two-phase commit with the server as coordinator","2pc|two phase|2 phase|prepare"],["Commit only on unanimous yes; votes and decision on disk","all|unanim|every|disk"],["Limitation: blocks if the coordinator crashes after the votes","block|coordinator crash|one no|abort|in doubt"]], need:3,
+ A:"Problem: a lost message or a crash can leave some hospitals on the new version and others on the old: this is atomic commitment. Solution: two-phase commit with the server as coordinator. Phase 1: prepare; each hospital checks it can install the version, records its vote on disk and votes yes or no. Phase 2: commit only if every hospital voted yes, write the decision to disk and send it; hospitals switch only on commit. Justify: unanimous yes plus votes that cannot change plus disk logging means every hospital ends with the same decision, even after crash and recovery. Limitation: if the coordinator crashes after the votes, hospitals are blocked; one no or missing reply aborts all 40.",
+ ex:"Marking: problem 1, solution 2, justification 1, limitation 1. Fault-tolerant 2PC (votes via total order broadcast) or a Raft-replicated coordinator removes the blocking."},
+{t:"r", s:"Mock Q25d (Part B)", q:"<p>FedAvg hospitals (see 25a).</p><p><b>Storing model versions.</b> The server stores each global model version on 5 storage nodes; hospitals download the latest version from them. What can go wrong if a hospital reads from a node that missed the latest write? Propose how writes and reads should use the nodes so a hospital always gets the latest version, state how many crashes it tolerates and why, and name a limitation. (≤ 200 words)</p>",
+ pts:[["A node that missed the write returns an old (stale) version","stale|old|outdated|previous"],["Quorums with r + w > n, e.g. w = 3, r = 3","quorum|r w|3 3|majority|overlap"],["Tolerates 2 crashed nodes","2$|two"],["Take the highest version number; read repair","highest|latest|read repair|version number|round number|timestamp"],["A limitation","limitation|3 crash|three crash|latency|delay|slow|concurrent"]], need:3,
+ A:"Problem: a node that missed the write still holds an old version, so the hospital trains or screens with a stale model and hospitals can silently diverge. Solution: write each version to a write quorum and read from a read quorum with r + w > 5, e.g. w = 3, r = 3; every version carries its round number, the hospital takes the highest and writes it back to nodes that returned an older one (read repair). Justify: 3 + 3 > 5, so every read quorum overlaps every write quorum in at least one node; with 2 crashed nodes 3 remain, so it tolerates 2 crashes. Limitation: with 3 crashes nothing completes, and every operation waits for 3 nodes (latency).",
+ ex:"Marking: problem 1, solution 2, justification 1, limitation 1."},
+{t:"m", s:"Mock Q25a (numbers)", q:"40 hospitals vote on each new model and a model is adopted only with more than two-thirds yes. With n ≥ 3f + 1, how many Byzantine hospitals can this tolerate?",
+ n:13, A:"13", ex:"f = ⌊(n − 1)/3⌋ = ⌊39/3⌋ = 13."},
+
+/* ───────────── Assignment 1: intro, RPC, availability ───────────── */
+{t:"i", s:"Assignment 1 · 1a", q:"A TCP connection carries an arbitrarily long byte stream. To send many requests and responses over one connection, what two problems must your protocol solve, and how?",
+ pts:[["Message framing: a length prefix or a separator","fram|length|prefix|separator|delimit|header|size"],["Matching responses to requests: by order or by request IDs","id$|ids$|identif|order|match|correlat"]],
+ A:"Message framing (length-prefixed header or a reserved separator, as HTTP/1.1's blank line) and matching responses to requests (strict ordering as HTTP/1.1, which causes head-of-line blocking, or unique request IDs as HTTP/2).",
+ ex:"The recipient must know where one message ends; strict ordering means one slow request delays all responses behind it."},
+{t:"i", s:"Assignment 1 · 1a (follow-up)", q:"Matching HTTP/1.1 responses to requests purely by order has which drawback?",
+ k:["head of line|hol$|head-of-line|blocking|slow request|delay"], A:"Head-of-line blocking: one slow request delays all responses behind it.", ex:"HTTP/2 uses request (stream) IDs so responses can come back out of order."},
+{t:"i", s:"Assignment 1 · 1b", q:"Give at least three ways an RPC differs from a local function call.",
+ pts:[["Request/response can be lost → timeouts","timeout|time out|lost|loss"],["After a timeout you don't know if it executed","unknown|don t know|not know|whether|executed|ran|uncertain"],["Retries need idempotence or dedup","idempot|dedup|retr"],["Slower, variable latency","latenc|slow|variable|unpredict"],["No pass-by-reference; only return value / another RPC","reference|pointer|copy|return value|mutat"]], need:3,
+ A:"RPCs can time out when the request or response is lost; after a timeout the client doesn't know whether the server executed it; retries need idempotence or deduplication; latency is much higher and variable; and an RPC can't mutate an object passed by reference: only the return value or another RPC flows back.",
+ ex:"So location transparency isn't achievable: you'd have to make local calls fail unpredictably too."},
+{t:"i", s:"Assignment 1 · 2a", q:"A payment service advertises 99.99% (“four nines”) availability. What is the average downtime allowed per month (minutes)?",
+ n:4.32, tol:0.11, A:"≈ 4.32 min per 30-day month (43,200 × 0.0001). Assignment 1's solution used 53 min/year ÷ 12 ≈ 4.42 min.",
+ ex:"Downtime = period × (100% − availability). Either method is accepted; pick whichever numbers the question gives."},
+{t:"i", s:"Assignment 1 · 3a", q:"Birrell & Nelson (1984) list ways RPC isn't transparent. Pick two problems and say how a modern framework like gRPC handles them.",
+ pts:[["Partial failure / unknown outcome on timeout","timeout|fail|partial|unknown|lost"],["gRPC exposes it: status codes, deadlines, documented retry safety","status|deadline|retr|idempot|exception|error|expos"],["Latency is mitigated, not removed","latenc|slow|stream|pool"],["No pass-by-reference: arguments serialized by value (protobuf)","reference|copy|serializ|protobuf|value|pointer"]], need:2,
+ A:"Partial failure: gRPC doesn't hide it but exposes status codes and deadlines and documents which calls are safe to retry (idempotent). Latency: can't be removed, only mitigated with timeouts, connection pooling and streaming. No pass-by-reference: protobuf serializes arguments by value, making copy semantics explicit.",
+ ex:"Some problems (partial failure, latency) are fundamentally exposed, not solved."},
+{t:"i", s:"Assignment 1 · 3b", q:"MapReduce tolerates faults by re-executing failed map and reduce tasks. What property must the map and reduce functions have for this to give a correct result?",
+ k:["determin|pure|side effect"], A:"They must be deterministic (pure functions of their input, no side effects).",
+ ex:"A re-run of a non-deterministic task (wall clock, unseeded randomness, mutable external state) may produce different output, and reducers may read different attempts → silently inconsistent output."},
+{t:"i", s:"Assignment 1 · 3b (follow-up)", q:"If a MapReduce map function used unseeded randomness, what could go wrong when a task is re-executed?",
+ pts:[["Re-run produces different output","different|differ|not the same|another result|other output"],["Downstream reducers mix attempts → inconsistent result, no error","inconsist|mix|corrupt|silent|no error|wrong"]], need:1,
+ A:"The re-executed attempt may produce different output than the original, and different reducers may read output from different attempts, so the final result is silently inconsistent.", ex:"Re-execution is only correct for deterministic, side-effect-free functions."},
+
+/* ───────────── Notes: intro ───────────── */
+{t:"i", s:"Notes ch. 1", q:"What is the difference between a <em>fault</em> and a <em>failure</em>?",
+ pts:[["Fault: some part is not working","part|component|node|piece|some"],["Failure: the system as a whole is not working","whole|system|entire|service|overall"]],
+ A:"A fault means some part is not working (a node crash, a dropped message). A failure means the system as a whole is not working. Fault tolerance keeps the system working despite faults.", ex:"Fault tolerance holds only up to some maximum number of faults."},
+{t:"i", s:"Notes ch. 1", q:"What is the difference between an SLO and an SLA?",
+ pts:[["SLO is the target","target|objective|goal|aim"],["SLA is the contract with consequences","contract|agreement|penalt|consequen|legal|compensat|refund"]],
+ A:"An SLO is the target (e.g. 99.9% of requests in a day answered within 200 ms); an SLA is a contract that says what happens if the SLO is missed.", ex:"Availability is the fraction of time a service works correctly."},
+{t:"i", s:"Notes ch. 1", q:"Typical latency between two machines in the same datacenter, and between continents?",
+ k:["100 µs|100 us|100 micro|0.1 ms|0.1 millis","100 ms|0.1 s|100 milli"], A:"≈ 100 µs in a datacenter, ≈ 100 ms continent to continent (a van of hard drives ≈ 1 day).", ex:"Bandwidth: 4G ≈ 10 Mbit/s, home broadband ≈ 100 Mbit/s, datacenter ≈ 10 Gbit/s."},
+{t:"i", s:"Notes ch. 1", q:"Name four reasons to build a distributed system.",
+ pts:[["Distributed by nature","nature|inherent|phones|users are"],["Reliability / fault tolerance","reliab|fault|surviv|availab|redundan"],["Performance / closeness to users","perform|latenc|near|close|fast"],["Problem too big for one machine","big|large|scale|one machine|single machine|too much"]], need:3,
+ A:"It is distributed by nature; reliability (survive a node failing); performance (serve users from nearby); the problem is too big for one machine.", ex:"It is hard because communication and nodes fail without warning and you may not know."},
+{t:"i", s:"Notes ch. 1", q:"What is a REST web service, in three properties?",
+ pts:[["Stateless","stateless"],["Resources named by URLs","url|uri|resource"],["Standard HTTP methods","get|post|put|delete|http method|verbs|methods"]], need:2,
+ A:"RPC over HTTP that is stateless, names resources by URL and uses the standard HTTP methods (GET, PUT, POST, DELETE).", ex:"An IDL like protobuf describes an API language-independently (as in gRPC)."},
+{t:"i", s:"Notes ch. 1", q:"What does an RPC stub do?",
+ k:["marshal|serializ|encod|pack"], A:"It marshals (serializes) the arguments into a message on the client side; the server stub unmarshals them and calls the real function.", ex:"The result is marshalled back the same way."},
+
+/* ───────────── Assignment 2 + notes: system models ───────────── */
+{t:"m", s:"Assignment 2 · 1a", q:"A client repeats an RPC request until it receives a response. How can the server deduplicate the requests?",
+ pts:[["Unique request ID, reused on every retry","id$|ids$|identif|uuid|unique|sequence"],["Server remembers processed IDs and ignores repeats","remember|store|track|keep|record|seen|set|log|ignor"]],
+ A:"The client attaches a unique ID to each request and reuses it on every retry; the server remembers the IDs it has processed and ignores (or answers from cache) any repeat.", ex:"This makes the RPC effectively idempotent."},
+{t:"m", s:"Assignment 2 · 1b", q:"How do you turn a reliable point-to-point link (which may reorder) into a FIFO link? What do sender and receiver keep?",
+ pts:[["Sender attaches an increasing sequence number","sequence|seq|counter|number|lastsent"],["Receiver buffers out-of-order messages","buffer|hold|queue|store"],["Deliver in sequence order (nextReceived)","order|next|increas|in sequence"]], need:2,
+ A:"The sender attaches an increasing sequence number (lastSent++); the receiver buffers arrivals and delivers while the buffer contains the message numbered nextReceived, incrementing it each time.", ex:"One copy of the variables per link."},
+{t:"m", s:"Assignment 2 · 1c", q:"How must the FIFO-link algorithm change in a crash-recovery model?",
+ k:["disk|stable|persist|non volatile|nonvolatile|durabl"], A:"lastSent, nextReceived and the buffer must be stored on non-volatile storage (disk), and an operation in progress at a crash must be decided and logged.", ex:"A recovering node loses all in-memory state."},
+{t:"m", s:"Assignment 2 · 2a", q:"An online shop, a payment service and a customer must agree whether an order was placed and paid. If one of the three may be malicious (unsigned messages), is agreement guaranteed achievable?",
+ k:["no$|not|impossib|cannot|can t|never"], A:"No. n ≥ 3f + 1 = 4 is needed for f = 1; with n = 3 it is impossible.", ex:"Lamport, Shostak & Pease prove agreement is impossible for 3 generals with 1 traitor using oral messages."},
+{t:"m", s:"Assignment 2 · 2b", q:"Digital signatures help in the Byzantine generals problem. What can a signature prove, and what can it not prove?",
+ pts:[["Proves who sent it (authenticity)","who|sender|authent|origin|signed by|identity|author"],["Proves it was not altered (integrity)","alter|integrit|tamper|chang|modif"],["Cannot prove the content is true","true|truth|honest|content|lie|fals|correct"],["Cannot prove the same was told to everyone, or that it replies at all","everyone|consisten|different|equivoc|reply|respond|withh|same"]], need:3,
+ A:"It proves who produced the message (authenticity) and that it wasn't altered (integrity). It can't prove the content is true, that the sender told everyone the same thing (it can sign contradictory messages), or that it will reply at all.",
+ ex:"A recipient can later prove equivocation by comparing signed messages. With signatures, the SM(m) algorithm works for any number of traitors."},
+{t:"m", s:"Assignment 2 · 3a", q:"Why can three generals (n = 3) not tolerate even one traitor with oral (unsigned) messages?",
+ pts:[["A loyal lieutenant can't distinguish a lying commander from a lying lieutenant","distinguish|tell|indisting|same|cannot know|can t know|identical|look the same"],["Two scenarios look identical to L1","scenario|case"],["So IC1/IC2 (agreement) is violated","ic1|ic2|agree|disagree|violat"]], need:2,
+ A:"L1 can't distinguish scenario 1 (traitorous commander says attack to L1, retreat to L2) from scenario 2 (loyal commander says attack, traitor L2 reports retreat): both look identical. IC2 forces L1 to attack in scenario 2, so also in 1; symmetrically L2 retreats, violating IC1.",
+ ex:"In general n ≥ 3f + 1 is needed."},
+{t:"m", s:"Assignment 2 · 3b", q:"Which assumption of the Byzantine generals model doesn't hold for the shop/payments/customer example, and what does real life use instead?",
+ pts:[["Model assumes synchronous rounds and messages that always arrive","synchron|round|always arriv|always deliver|bounded|eventually deliver"],["Omission (never replying) isn't modelled","omission|not respond|withhold|silence|never send|never repl"],["Real systems fall back on audit logs, legal disputes, chargebacks","legal|audit|chargeback|contract|court|dispute"]], need:2,
+ A:"The paper assumes a fixed synchronous round structure where messages are always delivered (only falsified); the real interaction is asynchronous and a party may simply never reply. Real payment systems combine weaker technical guarantees with legal/audit fallbacks (chargebacks, disputes).", ex:"So they don't solve Byzantine agreement outright."},
+{t:"m", s:"Notes ch. 2", q:"The two generals problem is a model of the ___, and the Byzantine generals problem is a model of the ___.",
+ k:["network|link|message|communicat","node|process|general|traitor|malicious|participant"], A:"Network (messages may be lost); nodes (which may lie).", ex:"In the Byzantine problem messages are reliable but some generals are traitors."},
+{t:"m", s:"Notes ch. 2", q:"Name the three node (process) failure models, from strongest to weakest assumption.",
+ pts:[["Crash-stop (fail-stop)","crash stop|fail stop|crash-stop"],["Crash-recovery","recover"],["Byzantine (fail-arbitrary)","byzantin|arbitrar|malicious"]],
+ A:"Crash-stop (halts forever), crash-recovery (may restart, keeps disk, loses memory), Byzantine (may do anything).", ex:"A node that is not faulty is called correct."},
+{t:"m", s:"Notes ch. 2", q:"Name the three network (link) models.",
+ pts:[["Reliable","reliab"],["Fair-loss","fair"],["Arbitrary (active adversary)","arbitrar|adversar|malicious"]],
+ A:"Reliable (received iff sent, may reorder), fair-loss (may lose/duplicate/reorder, but retrying eventually gets through), arbitrary (adversary may eavesdrop, modify, drop, spoof, replay).", ex:"A network partition is when some links drop all messages for a while."},
+{t:"m", s:"Notes ch. 2", q:"Name the three timing models. Which one is the realistic one used by Raft and Paxos?",
+ pts:[["Synchronous","synchronous"],["Partially synchronous (realistic)","partial"],["Asynchronous","asynchron"]],
+ A:"Synchronous (known bounds), partially synchronous (usually synchronous, sometimes not for a finite unknown time: the realistic one), asynchronous (no timing guarantees).", ex:"In an asynchronous model timeouts are meaningless."},
+{t:"m", s:"Notes ch. 2", q:"How do you turn a fair-loss link into a reliable link?",
+ pts:[["Retry (resend) until acknowledged","retr|resend|repeat|again"],["Deduplicate at the receiver","dedup|duplicat"]],
+ A:"Retry forever (until acknowledged) and deduplicate at the receiver. Only works if the sender doesn't crash.", ex:"Arbitrary → fair-loss uses TLS, as long as the adversary doesn't block messages forever."},
+{t:"m", s:"Notes ch. 2", q:"How do you turn an arbitrary link (active adversary) into a fair-loss link?",
+ k:["tls|encrypt|crypto|authent|mac$|signature"], A:"Use TLS (cryptographic authentication and encryption).", ex:"It can't stop an adversary that blocks messages forever."},
+{t:"m", s:"Notes ch. 2", q:"Under which system model is a <em>perfect</em> failure detector possible?",
+ pts:[["Synchronous","synchron"],["Crash-stop","crash stop|fail stop|crash-stop"],["Reliable links","reliab"]], need:2,
+ A:"A synchronous, crash-stop system with reliable links.", ex:"Partially synchronous → eventually perfect at best; asynchronous → no reliable detector."},
+{t:"m", s:"Notes ch. 2", q:"Why can a timeout-based failure detector be wrong?",
+ k:["slow|delay|pause|lost|gc|garbage|congest"], A:"It cannot tell a crashed node from a slow node or a lost/delayed message.", ex:"Pauses come from GC, page faults, swapping, congestion, retries, route changes."},
+{t:"m", s:"Notes ch. 2", q:"With signed messages, how many traitors can the Byzantine SM(m) algorithm tolerate?",
+ k:["any|arbitrar|all|unlimit"], A:"Any number (even 3 generals with 1 traitor).", ex:"The notes still call the problem hard in practice even with signatures."},
+{t:"r", s:"Notes ch. 5", q:"Define “idempotent”, and say which of these are idempotent: x := 5, likeCount := likeCount + 1, S := S ∪ {a}, balance := balance + 100.",
+ pts:[["f(f(x)) = f(x): running it again has no extra effect","f f x|twice|same effect|multiple|again|more than once|repeat|once"],["x := 5","x 5|set x|assign"],["S ∪ {a} (adding to a set)","union|add to|adding|s a|set add"]], need:2,
+ A:"f is idempotent if f(f(x)) = f(x): applying it twice has the same effect as once. x := 5 and S := S ∪ {a} are idempotent; the counter and money increments are not.", ex:"Retrying non-idempotent updates needs deduplication."},
+{t:"r", s:"Notes ch. 5", q:"Retry an update until it is acknowledged. Which delivery semantics is that, and what is its risk?",
+ k:["at least once","twice|duplicat|more than once|again|multiple"], A:"At-least-once; the update may be executed twice.", ex:"At-most-once = send once, never retry (may be lost). Exactly-once = retry plus idempotence or deduplication."},
+{t:"r", s:"Notes ch. 5", q:"Send an update once and never retry. Which delivery semantics is that, and what is its risk?",
+ k:["at most once","lost|lose|never|miss|drop"], A:"At-most-once; the update may be lost.", ex:"Exactly-once needs retries plus idempotence or deduplication."},
+{t:"r", s:"Notes ch. 5", q:"How do you get “exactly-once” semantics for an update?",
+ pts:[["Retry (at-least-once)","retr|resend|at least once"],["Idempotence or deduplication (request IDs)","idempot|dedup|id$|ids$|identif"]],
+ A:"Retry until acknowledged (at-least-once) plus idempotent updates or deduplication with stored request IDs.", ex:"In crash-recovery the IDs must be on disk."},
+
+/* ───────────── Assignment 3 + notes: time & clocks ───────────── */
+{t:"c", s:"Assignment 3 · 1a", q:"Describe problems that may arise from leap second smearing.",
+ pts:[["Durations during the smear are slightly wrong (~12 ppm over 24 h)","duration|12|rate|ppm|measur|elapsed"],["Smeared vs non-smeared clock differ by up to 0.5 s","half|0.5|500|differ|compar"],["Latency computed across them can be negative","negativ"],["No standard way to smear: different windows/curves","standard|different|cosine|linear|polic|window"]], need:2,
+ A:"Durations measured during the smear are slightly wrong (~12 ppm over 24 h). A smeared and a non-smeared clock can differ by up to half a second, so a latency computed across them can even be negative. And there's no standard smear (window, linear vs cosine), so two smeared clocks can disagree too.", ex:"30 June 2012: a Linux leap second bug caused livelock in many services."},
+{t:"c", s:"Assignment 3 · 1b", q:"What is the maximum possible error in an NTP client's estimate of the skew with one server, if both follow the protocol?",
+ k:["δ 2|delta 2|d 2|half|rtt 2|round trip 2|round trip delay 2"], A:"δ/2 (half the round-trip delay)",
+ ex:"Reached when all of the delay is on one leg (request latency 0, response δ, or vice versa). NTP assumes equal delays both ways."},
+{t:"c", s:"Assignment 3 · 1c", q:"Prove (sketch) that happens-before is a strict partial order. What are the two parts and how is each shown?",
+ pts:[["Transitive: directly from rule 3 of the definition","transitiv"],["Irreflexive: by contradiction (assume a → a)","irreflex|contradict|a hb a|reflex"],["Uses local strict order / distance > 0 and speed of light","light|distance|local order|d c|total order"]], need:2,
+ A:"Transitivity follows from the third clause of the definition. Irreflexivity by contradiction: a → a would need a before a on one node (impossible, local order is strict), a being both send and receive of one message (impossible), or a → b → a; on different nodes at distance d > 0 that gives t_b ≥ t_a + d/c and t_a ≥ t_b + d/c, a contradiction.", ex:"Asymmetry follows from the two."},
+{t:"c", s:"Assignment 3 · 1d", q:"Why must exactly one of a → b, b → a, a ∥ b hold for any two events?",
+ pts:[["a → b and b → a can't both hold (asymmetry of a strict partial order)","asymmetr|partial order|cannot both|not both|can t both|irreflex"],["a ∥ b is defined as neither holding","neither|definition|defined|otherwise"]],
+ A:"Happens-before is a strict partial order, so a → b and b → a can't both hold (asymmetry), and a ∥ b is defined as neither holding. So exactly one of the three is true.", ex:"Case split on whether a → b is true."},
+{t:"c", s:"Assignment 3 · 1e", x:A3X, q:"Execution with four nodes (clocks start at 0, each dot is a send or receive). Give the Lamport timestamps of node B's events, top to bottom.",
+ n:[2,3,4,10,11], A:"2, 3, 4, 10, 11", ex:"B: receive(m1) = max(0,1)+1 = 2; send(m4) = 3; send(m5) = 4; receive(m8) = max(4,9)+1 = 10; receive(m9) = max(10,8)+1 = 11."},
+{t:"c", s:"Assignment 3 · 1e", x:A3X, q:"Same four-node execution. Give the Lamport timestamps of node C's events, top to bottom.",
+ n:[3,5,6,7,8], A:"3, 5, 6, 7, 8", ex:"C: receive(m2) = max(0,2)+1 = 3; receive(m5) = max(3,4)+1 = 5; send(m6) = 6; send(m7) = 7; send(m9) = 8."},
+{t:"c", s:"Assignment 3 · 1e", x:A3X, q:"Same four-node execution. Give the Lamport timestamps of node A's and then node D's events, top to bottom.",
+ n:[1,2,3,8,9,4,5,7], A:"A: 1, 2, 3, 8, 9; D: 4, 5, 7", ex:"A: sends 1, 2, 3; receive(m7) = max(3,7)+1 = 8; send(m8) = 9. D: receive(m3) = 4, receive(m4) = max(4,3)+1 = 5, receive(m6) = max(5,6)+1 = 7."},
+{t:"c", s:"Assignment 3 · 1g", x:A3X, q:"Same four-node execution. What is the vector clock ⟨A,B,C,D⟩ of receive(m4) at D?",
+ n:[3,2,0,2], A:"⟨3, 2, 0, 2⟩", ex:"D after receive(m3) is ⟨3,0,0,1⟩; m4 carries ⟨1,2,0,0⟩; max = ⟨3,2,0,1⟩, then D's entry +1 → ⟨3,2,0,2⟩."},
+{t:"c", s:"Assignment 3 · 1g", x:A3X, q:"Same four-node execution. What is the vector clock ⟨A,B,C,D⟩ of receive(m7) at A?",
+ n:[4,3,4,0], A:"⟨4, 3, 4, 0⟩", ex:"A is ⟨3,0,0,0⟩ after its three sends; m7 carries C's ⟨2,3,4,0⟩; max = ⟨3,3,4,0⟩, then A's entry +1 → ⟨4,3,4,0⟩."},
+{t:"c", s:"Assignment 3 · 1g", x:A3X, q:"Same four-node execution. What is the vector clock ⟨A,B,C,D⟩ of receive(m9) at B?",
+ n:[5,5,5,0], A:"⟨5, 5, 5, 0⟩", ex:"B after receive(m8) is ⟨5,4,4,0⟩; m9 carries ⟨2,3,5,0⟩; max = ⟨5,4,5,0⟩, then +1 → ⟨5,5,5,0⟩."},
+{t:"c", s:"Assignment 3 · 1g", x:A3X, q:"Same four-node execution. What is the vector clock ⟨A,B,C,D⟩ of send(m6) at C?",
+ n:[2,3,3,0], A:"⟨2, 3, 3, 0⟩", ex:"C: receive(m2) ⟨2,0,1,0⟩, receive(m5) ⟨2,3,2,0⟩ (m5 carried ⟨1,3,0,0⟩), send(m6) ⟨2,3,3,0⟩."},
+{t:"c", s:"Assignment 3 · 1h", x:A3X, q:"Same four-node execution. Relation for each pair (a → b, b → a or a ∥ b):<br>(1) a = send(m2), b = send(m3)<br>(2) a = send(m3), b = send(m5)<br>(3) a = send(m5), b = send(m9)",
+ rel:["ab","c","ab"], A:"(1) a → b, (2) a ∥ b, (3) a → b",
+ ex:"(1) same node A, ⟨2,0,0,0⟩ &lt; ⟨3,0,0,0⟩. (2) ⟨3,0,0,0⟩ vs ⟨1,3,0,0⟩: concurrent. (3) ⟨1,3,0,0⟩ &lt; ⟨2,3,5,0⟩. Lamport timestamps alone can only decide (1), because it's on one node."},
+{t:"c", s:"Assignment 3 · 1h", q:"L(send(m3)) = 3 on node A and L(send(m5)) = 4 on node B. Can the Lamport timestamps alone tell you whether send(m3) → send(m5)?",
+ k:["no$|not|cannot|can t"], A:"No. L(a) &lt; L(b) only rules out b → a; it could be a → b or a ∥ b (here they are concurrent).", ex:"Use vector clocks to detect concurrency."},
+{t:"c", s:"Assignment 3 · 1i", q:"Which kind of clock should you use for I/O timeouts and retries?",
+ k:["monoton"], not:"time of day|wall", A:"A monotonic clock", ex:"It never jumps backwards; NTP may step a time-of-day clock."},
+{t:"c", s:"Assignment 3 · 1i", q:"Which kind of clock should you use to check a cryptographic certificate's validity period?",
+ k:["time of day|wall|ntp|physical|real time|utc|calendar|synchron"], A:"A synchronised time-of-day clock (NTP)", ex:"Validity is defined by absolute calendar dates."},
+{t:"c", s:"Assignment 3 · 1i", q:"Which kind of clock should a database use to detect truly concurrent updates?",
+ k:["vector"], A:"Vector clocks (Lamport clocks are enough if you just let the higher timestamp win, i.e. LWW)", ex:"Only vector clocks detect concurrency."},
+{t:"c", s:"Assignment 3 · 1i", q:"Which kind of clock suits distributed filesystem consistency (detecting concurrent edits)?",
+ k:["vector|logical"], A:"Logical clocks, ideally vector clocks", ex:"Tools like make rely on physical modification times, which breaks if the timestamps aren't causally consistent."},
+{t:"c", s:"Assignment 3 · 1i", q:"Which clock should a scheduler use to measure how long a thread has been running?",
+ k:["monoton"], A:"A monotonic clock (a time-of-day clock only if tasks must run at a wall-clock time, like cron)", ex:"Elapsed time on one node → monotonic."},
+{t:"c", s:"Assignment 3 · 2", q:"If L(a) &lt; L(b), what can you conclude about a and b?",
+ pts:[["b does not happen before a","not b hb a|b not hb a|b does not|b doesn t|b cannot|b can t|not happen before a|b didn t|b did not|isn t b hb a|never b hb a"],["Either a → b or a ∥ b","or conc|either|a hb b or|or a conc|or they are conc|or are conc"]], need:1,
+ A:"Only that b does not happen before a: either a → b or a ∥ b.", ex:"a → b ⇒ L(a) &lt; L(b), but not the converse. Lamport order is good for a consistent total order (e.g. LWW), not for testing causality."},
+{t:"c", s:"Assignment 3 · 3a", q:"Why does Lamport's total order break ties using process IDs?",
+ pts:[["Different events can share a Lamport timestamp","same timestamp|equal|tie|identical|same l|duplicate|same value|same number|share"],["Unique node IDs make one well-defined total order on every node","node id|process id|id$|ids$|name|unique|total|consistent|every node"]],
+ A:"Events on different nodes can have the same Lamport timestamp; comparing (timestamp, node ID) with globally unique IDs gives one well-defined total order that every node computes the same way.", ex:"Inconsistent tie-breaking would let observers order the pair differently."},
+{t:"c", s:"Assignment 3 · 3b", q:"Lamport's mutual exclusion algorithm relies on which two properties of the (timestamp, process) order?",
+ pts:[["It is a total order, the same at every node","total|same order|every node"],["It respects causality (a → b ⇒ a ≺ b)","causal|happens before|respect"]],
+ A:"It is a total order (every node computes the same order of lock requests) and a causal order (if one request happened before another, it is ordered first).", ex:"Totality alone (arbitrary order) could grant the lock against what actually happened."},
+{t:"c", s:"Notes ch. 3", q:"State the three rules that define happens-before (a → b).",
+ pts:[["Same node, a occurred first","same node|local|same process"],["a is the send and b the receive of the same message","send|receiv|message"],["Transitivity: a → c and c → b","transitiv|a hb c|c hb b|chain"]],
+ A:"(1) a and b on the same node and a occurred first; (2) a is sending message m and b is receiving the same m; (3) transitivity: there is a c with a → c and c → b.", ex:"a ∥ b means neither a → b nor b → a."},
+{t:"c", s:"Notes ch. 3", q:"Does “concurrent” (a ∥ b) mean the events happened at the same time?",
+ k:["no$|not"], A:"No. It only means no chain of messages links them; they may be hours apart.", ex:"Happens-before is about potential causality, not physical time."},
+{t:"c", s:"Notes ch. 3", q:"Why can a time-of-day clock be inconsistent with causality across nodes?",
+ k:["skew|drift|differ|sync|offset|behind|ahead"], A:"Clock skew: a reply can get an earlier timestamp than the message it answers if the clocks are skewed.", ex:"Use Lamport or vector clocks for causality."},
+{t:"c", s:"Notes ch. 3", q:"NTP finds a skew below 125 ms. What does it do?",
+ k:["slew|speed|gradual|slow"], A:"Slews: speeds the clock up or slows it down (by up to 500 ppm), synced within about 5 minutes.", ex:"125 ms – 1000 s → step (jump, can go backwards); ≥ 1000 s → panic (do nothing)."},
+{t:"c", s:"Notes ch. 3", q:"What is an NTP stratum 0 device?",
+ k:["atomic|gps|caesium|cesium|reference"], A:"An atomic clock or GPS receiver; stratum 1 syncs with it, stratum 2 with stratum 1, …", ex:"NTP samples several servers and discards outliers."},
+{t:"c", s:"Notes ch. 3", q:"How does Unix time handle leap seconds?",
+ k:["ignor|doesn t|does not|not count|skip"], A:"It ignores them (counts seconds since 1 Jan 1970 as if every day had 86,400 s).", ex:"UTC = TAI adjusted by leap seconds to follow the Earth's rotation."},
+{t:"c", s:"Notes ch. 3", q:"What is the difference between TAI and UTC?",
+ pts:[["TAI: atomic time, exact seconds","atomic|exact|tai"],["UTC: TAI adjusted by leap seconds to follow the Earth's rotation","leap|earth|rotation|adjust"]],
+ A:"TAI is international atomic time (exact SI seconds); UTC is TAI adjusted by leap seconds to stay in step with the Earth's rotation.", ex:"A positive leap second adds 23:59:60."},
+{t:"c", s:"Notes ch. 3", q:"In Java, which call gives a monotonic clock: System.currentTimeMillis() or System.nanoTime()? Can its values be compared across nodes?",
+ k:["nanotime|nano","no$|not|meaningless|cannot|can t"], A:"System.nanoTime(); its values are meaningless on another node.", ex:"Linux: CLOCK_MONOTONIC vs CLOCK_REALTIME."},
+{t:"c", s:"Notes ch. 3", q:"Why do quartz clocks drift?",
+ k:["temperatur|manufactur|imperfect|crystal|physic"], A:"Manufacturing imperfections and temperature changes the oscillation frequency.", ex:"Most computer clocks are within ~50 ppm."},
+{t:"c", s:"Notes ch. 3", q:"Lamport vs vector clocks: which one can detect that two events are concurrent?",
+ k:["vector"], not:"lamport only|only lamport", A:"Vector clocks: V(a) ∥ V(b) ⟺ a ∥ b. Lamport clocks can't.", ex:"Lamport timestamps give a causal total order; vector timestamps give the exact partial order."},
+{t:"c", s:"Notes ch. 3", q:"In a vector clock receive, what is the classic mistake?",
+ k:["1$|increment|plus|own entry|forget"], A:"Forgetting to add 1 to your own entry after taking the entrywise max.", ex:"Receive: T[j] := max(T[j], T'[j]) for all j, then T[i] := T[i] + 1."},
+
+/* ───────────── Assignment 4 + notes: broadcast ───────────── */
+{t:"b", s:"Assignment 4 · 1a", q:"Why does causal broadcast also satisfy FIFO broadcast?",
+ pts:[["Two messages from the same sender are related by happens-before (local order)","same node|same sender|local order|happens before|hb|causal"],["So causal delivery delivers them in send order","order|before|first"]],
+ A:"If m1 and m2 are broadcast by the same node, broadcast(m1) → broadcast(m2) by local order, so causal broadcast delivers m1 before m2 everywhere, which is exactly FIFO.", ex:"Messages from different senders impose no FIFO requirement."},
+{t:"b", s:"Assignment 4 · 1a", q:"Why does FIFO-total order broadcast also satisfy causal broadcast?",
+ pts:[["Same sender: FIFO gives the order","fifo|same sender|same node"],["Different senders: chain of messages delivered before each next broadcast","chain|deliver|intermediate|before it broadcast|before broadcasting"],["Total order makes that chain order the same everywhere","total|same order|every node|everywhere"]], need:2,
+ A:"Same sender: FIFO. Different senders: broadcast(m1) → broadcast(m2) means a chain of messages each delivered before the next is broadcast; total order delivers in the same order everywhere and a message is delivered only after it is broadcast, so m1 comes before m2 at every node.", ex:"Concurrent messages: causal imposes nothing."},
+{t:"b", s:"Assignment 4 · 1b", q:"Key idea of FIFO-total order broadcast with Lamport clocks (on top of FIFO broadcast): when can a node deliver a held-back message?",
+ pts:[["Holdback queue sorted by (timestamp, node ID)","holdback|hold back|queue|buffer|priority|sorted"],["Deliver when timestamp ≤ the minimum latest timestamp seen from every node","min|every node|all nodes|each node|threshold|heard from|every other"],["Safe because links are FIFO: nothing smaller can still arrive","fifo|smaller|lower|no earlier"]], need:2,
+ A:"Put messages in a holdback queue sorted by (Lamport timestamp, node ID) and remember the latest timestamp seen from each node. Deliver a message once its timestamp is ≤ the minimum of those latest timestamps: thanks to FIFO links, no message with a smaller timestamp can still arrive.", ex:"One crashed node stops everyone: not fault tolerant."},
+{t:"b", s:"Assignment 4 · 2", q:"Causal broadcast: A broadcasts m1 (deps ⟨0,0,0⟩); B delivers m1 then broadcasts m2 (deps ⟨1,0,0⟩). C, with delivered = ⟨0,0,0⟩, receives m2 first. Can C deliver m2 immediately?",
+ k:["no$|not|buffer|wait|hold|cannot|can t"], A:"No. ⟨1,0,0⟩ ≤ ⟨0,0,0⟩ fails at entry A, so m2 stays in the buffer.", ex:"It becomes deliverable exactly when C delivers m1."},
+{t:"b", s:"Assignment 4 · 2", q:"Same causal broadcast trace (m1 from A with ⟨0,0,0⟩, m2 from B with ⟨1,0,0⟩; C receives m2 then m1). What is C's delivered vector ⟨A,B,C⟩ after it has delivered both?",
+ n:[1,1,0], A:"⟨1, 1, 0⟩", ex:"Deliver m1 → ⟨1,0,0⟩; the loop re-checks the buffer, m2's deps ≤ delivered, deliver → ⟨1,1,0⟩."},
+{t:"b", s:"Assignment 4 · 2", q:"Causal broadcast. A has sendSeq = 1 (it broadcast m1 before) and has delivered nothing from B or C. A broadcasts m3. What deps vector ⟨A,B,C⟩ does m3 carry?",
+ n:[1,0,0], A:"⟨1, 0, 0⟩", ex:"deps := delivered, then deps[A] := sendSeq = 1."},
+{t:"b", s:"Assignment 4 · 3a", q:"Kafka delivers messages within one partition in order. Which broadcast model does that correspond to, and why can't Kafka order across partitions?",
+ k:["fifo|total","scal|bottleneck|single|sequencer|coordinat|parallel|serializ"], A:"FIFO (in fact a total order per partition, since one partition is one append-only log). Ordering across partitions would need a single sequencer or cross-node coordination, re-creating the bottleneck partitioning removes.",
+ ex:"Partitions are what let Kafka parallelise writes."},
+{t:"b", s:"Notes ch. 4", q:"What is the difference between a node <em>receiving</em> and <em>delivering</em> a broadcast message?",
+ pts:[["Receive: arrives from the network","network|arriv|incoming"],["Deliver: handed to the application once the ordering rule allows (may be held back)","applicat|hold|buffer|order|allow|pass"]],
+ A:"Receiving = the message arrives from the network; the algorithm may hold it back in a buffer and only delivers it to the application when the ordering rule allows.", ex:"Every node also delivers its own broadcasts to itself."},
+{t:"b", s:"Notes ch. 4", q:"Order these broadcast guarantees from strongest to weakest: causal, best-effort, FIFO, FIFO-total order, reliable.",
+ seq:"fifo total causal fifo reliable best", A:"FIFO-total order, causal, FIFO, reliable, best-effort",
+ ex:"Total order sits beside causal (they are incomparable); both are stronger than reliable, and FIFO-total is above both."},
+{t:"b", s:"Notes ch. 4", q:"Are causal broadcast and total order broadcast comparable (does one imply the other)?",
+ k:["no$|not|incompar|neither"], A:"No, they are incomparable; FIFO-total order is stronger than both.", ex:"Total order alone does not even imply FIFO."},
+{t:"b", s:"Notes ch. 4", q:"Does (plain) total order broadcast imply FIFO broadcast?",
+ k:["no$|not"], A:"No. That is why FIFO-total order broadcast exists.", ex:"Causal broadcast does imply FIFO."},
+{t:"b", s:"Notes ch. 4", q:"Weakest broadcast where each sender's messages are delivered in the order sent?",
+ k:["fifo"], not:"total|causal", A:"FIFO broadcast", ex:"Different senders may be delivered in any order."},
+{t:"b", s:"Notes ch. 4", q:"Weakest broadcast that guarantees a reply is never delivered before the question it answers?",
+ k:["causal"], A:"Causal broadcast", ex:"The reply is broadcast after the question was delivered, so broadcast(q) → broadcast(reply)."},
+{t:"b", s:"Notes ch. 4", q:"Weakest broadcast that makes every node deliver all messages in the same order (as needed for state machine replication)?",
+ k:["total"], A:"Total order broadcast (FIFO-total order for SMR), which in a fault-tolerant form needs consensus", ex:"If m1 is delivered before m2 on one node, it is so on all nodes."},
+{t:"b", s:"Notes ch. 4", q:"How does a gossip (epidemic) protocol spread a broadcast message?",
+ k:["random|few|some|3$|three|subset"], A:"The first time a node receives a message, it forwards it to a few (e.g. 3) randomly chosen nodes.", ex:"Reliable with high probability, far fewer messages than eager broadcast, and fault tolerant."},
+{t:"b", s:"Notes ch. 4", q:"How many messages does eager reliable broadcast send for one broadcast with n nodes (order of growth)?",
+ k:["n2|n 2|quadrat|squared|n n"], A:"O(n²)", ex:"Every node forwards the message to every other node the first time it receives it."},
+{t:"b", s:"Notes ch. 4", q:"What is the problem with implementing total order broadcast via a single leader (sequencer)?",
+ k:["spof|single point|leader crash|crash|bottleneck|fail"], A:"The leader is a single point of failure (and changing leader safely is hard).", ex:"Fault-tolerant total order broadcast = consensus (Raft)."},
+{t:"b", s:"Notes ch. 4", q:"What is the problem with total order broadcast via Lamport timestamps?",
+ k:["crash|every node|all nodes|wait|one node|hear from"], A:"You must hear from every node before delivering, so one crashed node stops everyone.", ex:"Neither the sequencer nor the Lamport approach is fault tolerant."},
+{t:"b", s:"Notes ch. 4", q:"Fault-tolerant total order broadcast is equivalent to which problem?",
+ k:["consensus"], A:"Consensus (one decision per log position)", ex:"Algorithms: Paxos, Multi-Paxos, Raft, Viewstamped Replication, Zab."},
+{t:"b", s:"Notes ch. 4", q:"In the causal broadcast algorithm, what does delivered[j] count, and when is a buffered message deliverable?",
+ pts:[["delivered[j] counts messages delivered from node j","messages|count|number"],["Deliverable when deps ≤ delivered","deps le delivered|deps delivered|less|smaller|le "]],
+ A:"delivered[j] is the number of messages from node j delivered here (not events, unlike vector clocks). A message is deliverable once deps ≤ delivered.", ex:"deps := delivered, then deps[i] := sendSeq."},
+{t:"b", s:"Notes ch. 4", q:"In the FIFO broadcast algorithm, when is a message (sender, seq, m) in the buffer delivered?",
+ k:["delivered sender|next|expect|equal"], A:"When seq = delivered[sender], i.e. it is the next number expected from that sender (then delivered[sender]++).", ex:"Each sender's sequence numbers start at 0."},
+{t:"b", s:"Kafka paper", q:"Kafka consumers: who tracks which messages a consumer has read?",
+ k:["consumer|client|offset"], A:"The consumer itself, by tracking its offset; the broker is stateless about consumers, so messages can be re-read.", ex:"Delivery is at-least-once, so the application must remove duplicates."},
+{t:"b", s:"Kafka paper", q:"What does Kafka (2011) use for coordinating brokers and consumers?",
+ k:["zookeeper|zoo keeper"], A:"ZooKeeper", ex:"ZooKeeper itself uses Zab, a consensus protocol."},
+
+/* ───────────── Assignment 5 + notes: replication ───────────── */
+{t:"r", s:"Assignment 5 · 1", q:"Critique the claim that Cassandra can safely use physical timestamps (LWW) because clock synchronisation is “nice to have but not critical”.",
+ pts:[["Physical timestamps can contradict causality (skew)","skew|caus|behind|ahead|fast|slow|drift|backward"],["A later write can be silently discarded: data loss with no error","silent|lost|discard|no error|data loss|drop|vanish"],["So clock sync is critical","critical|crucial|essential|important"],["Only safe for write-once data","write once|immutable|log|append|insert only"],["Lamport clocks give causally consistent LWW without physical clocks","lamport|logical|vector"]], need:3,
+ A:"Physical timestamps can be inconsistent with causality: if the writer's clock is behind the previous writer's (or NTP steps it backwards), a causally later write gets a smaller timestamp and is silently discarded: data loss with no error. So clock sync is crucial, not optional. Cassandra is fine for write-once data (log lines); for updated records, Lamport clocks give a causally consistent LWW without these pitfalls.",
+ ex:"The blog's arguments (fine-grained updates, no read-before-write) don't depend on physical vs logical timestamps."},
+{t:"r", s:"Assignment 5 · 1", q:"With LWW on physical timestamps, what can happen to a causally later write if the writer's clock is behind?",
+ k:["lost|discard|drop|ignor|overwrit|silent|lose|vanish|no effect|disappear"], A:"It is silently discarded (has no effect), with no error.", ex:"It gets a smaller timestamp than the write it overwrites."},
+{t:"r", s:"Assignment 5 · 2a", q:"n = 6 replicas, read quorum r = 2. What is the smallest write quorum w that guarantees read-after-write consistency?",
+ n:5, A:"w = 5", ex:"Need r + w > n: 2 + w > 6 ⇒ w ≥ 5."},
+{t:"r", s:"Assignment 5 · 2a", q:"n = 6 with r = 2, w = 5. How many replicas can be unavailable while reads still succeed, and while writes still succeed?",
+ n:[4,1], A:"Reads: 4; writes: 1", ex:"Reads tolerate n − r = 4, writes n − w = 1."},
+{t:"r", s:"Assignment 5 · 2b", q:"n = 6. For a heavily read-dominated workload, would you pick (r = 2, w = 5) or (r = 5, w = 2)? Why?",
+ k:["r 2|2 5|small r|low r|smaller r|fewer read|small read|read quorum of 2|first"], not:"r 5|5 2", A:"(r = 2, w = 5): the frequent operation (read) needs only 2 replicas; rare writes pay the cost.", ex:"The opposite pair makes the common operation slow and less fault tolerant."},
+{t:"r", s:"Assignment 5 · 3a", q:"GFS has a single active master. Name mechanisms that tolerate master failure, and why a single master was acceptable.",
+ pts:[["Operation log replicated on remote machines","log|replicat"],["Checkpoints for fast restart","checkpoint|restart"],["Shadow masters (read-only)","shadow|read only"],["Acceptable: metadata is small/off the data path; simpler than consensus","small|data path|simpl|consensus|quorum|fraction|direct"]], need:3,
+ A:"The operation log is replicated to remote machines; periodic checkpoints allow fast restart; shadow masters serve read-only metadata during downtime (and chunk locations are re-learned from chunkservers). Acceptable because metadata operations are a small fraction of traffic (clients talk to chunkservers directly), and brief unavailability was worth avoiding consensus on every metadata write.", ex:"Simplicity over running a quorum per metadata write."},
+{t:"r", s:"Assignment 5 · 3b", q:"Does GFS guarantee read-after-write consistency for every write?",
+ pts:[["No, only under conditions","not|no$|only|condition|depend"],["Single writer, sequential writes → defined","single|serial|sequential|defined"],["Concurrent writers → undefined but consistent","concurrent|undefined"],["Record append is at least once → duplicates/padding","duplicat|padding|at least once|append"]], need:2,
+ A:"No, only under conditions. A single writer doing sequential writes gets a defined region; concurrent writers can leave it undefined but consistent; record append is at-least-once, so retries leave duplicates or padding.", ex:"Regions: consistent, defined, undefined but consistent, inconsistent (after a failed write)."},
+{t:"r", s:"GFS paper", q:"GFS: default chunk size (MB) and default number of replicas per chunk?",
+ n:[64,3], A:"64 MB, 3 replicas", ex:"Large chunks keep master metadata small enough for RAM."},
+{t:"r", s:"GFS paper", q:"In GFS, what decides the order of mutations to a chunk?",
+ k:["primary|lease"], A:"The primary replica, chosen by the master via a lease.", ex:"The primary assigns serial numbers that all replicas follow."},
+{t:"r", s:"Notes ch. 5", q:"What problem do tombstones solve?",
+ pts:[["Deleting by removing the record loses information","delet|remov"],["A delete can't be told apart from 'never created', so old values come back (via retries/anti-entropy)","creat|come back|resurrect|reappear|undo|old value|exist"]], need:1,
+ A:"A delete writes a tombstone (t, false) instead of removing the record, so a later sync or retried add with an older timestamp doesn't bring the value back; without it, deleted can't be told apart from not-yet-created.", ex:"Replicas apply an update only if its timestamp is newer."},
+{t:"r", s:"Notes ch. 5", q:"What is anti-entropy?",
+ k:["compar|sync|exchang|reconcil|background|gossip"], A:"Replicas periodically compare their data in the background and keep the version with the latest timestamp per key.", ex:"Dynamo uses Merkle trees for it."},
+{t:"r", s:"Notes ch. 5", q:"What is read repair?",
+ k:["write|send|updat|fix|propagat"], A:"When a read gets replies with different timestamps, the client writes the newest value (with its original timestamp) back to the replicas that returned an older value or did not reply.", ex:"Anti-entropy does the same in the background between replicas."},
+{t:"r", s:"Notes ch. 5", q:"Why does r + w > n guarantee that a read sees the latest write?",
+ k:["overlap|intersect|share|common|at least one"], A:"Every read quorum overlaps every write quorum in at least one replica, and the client picks the reply with the highest timestamp.", ex:"It sees that write or a later one."},
+{t:"r", s:"Notes ch. 5", q:"State machine replication: which broadcast, and what must the update logic be?",
+ pts:[["(FIFO-)total order broadcast","total"],["Deterministic update logic","determin"]],
+ A:"Send updates via FIFO-total order broadcast and apply them with deterministic logic, so every replica ends in the same state.", ex:"Even errors must be deterministic. Limitation: fault-tolerant total order broadcast needs consensus."},
+{t:"r", s:"Notes ch. 5", q:"Replicas use causal broadcast instead of total order. What must the update function satisfy?",
+ pts:[["Deterministic","determin"],["Concurrent updates commute","commut"]], A:"Deterministic, and concurrent updates must commute.", ex:"Reliable broadcast: all updates commute. Best-effort: also idempotent and tolerant of loss."},
+{t:"r", s:"Notes ch. 5", q:"Replicas use only reliable broadcast (no ordering). What must the update function satisfy?",
+ pts:[["Deterministic","determin"],["All updates commute","commut"]], A:"Deterministic, and all updates commute.", ex:"Commute means f(g(x)) = g(f(x))."},
+{t:"r", s:"Notes ch. 5", q:"Replicas use best-effort broadcast. What must the update function satisfy?",
+ pts:[["Deterministic","determin"],["Commutative","commut"],["Idempotent","idempot"],["Tolerates message loss","loss|lost|drop"]], need:3,
+ A:"Deterministic, commutative, idempotent, and it must tolerate message loss.", ex:"State-based CRDTs work like this."},
+{t:"r", s:"Notes ch. 5", q:"Active replication vs passive (primary-backup) replication: what is the difference?",
+ pts:[["Active: every replica runs the same updates/code","every replica|each replica|all replicas|same code|execut"],["Passive: a leader executes and sends the resulting writes to followers","leader|primary|follower|backup|send"]],
+ A:"Active: every replica executes the same updates (same code). Passive / primary-backup: a leader commits transactions in order and sends the writes to followers. Both are equivalent to total order broadcast.", ex:"SMR logic can be whole transactions, blockchains, smart contracts."},
+{t:"r", s:"Notes ch. 5", q:"Last-writer-wins register vs multi-value register: which timestamps does each use, and what happens to concurrent writes?",
+ pts:[["LWW: Lamport (total order) timestamps; greatest wins, others discarded","lamport|total|greatest|discard|lost|one wins"],["Multi-value: vector clocks; all concurrent values kept, app merges","vector|keep|kept|all|merge|sibling|both"]],
+ A:"LWW uses Lamport timestamps (a total order): the greatest wins, concurrent ones are silently discarded. Multi-value uses vector clocks (partial order): all concurrent values are kept and the application merges them.", ex:"LWW loses data without error; MV pushes work to the app."},
+
+/* ───────────── Assignment 6 + notes: 2PC, linearizability ───────────── */
+{t:"l", s:"Assignment 6 · 1a", q:"Summarise the ABD algorithm: what does a write do, and what does a read do?",
+ pts:[["Write: send (t, v) to all replicas, wait for a quorum of acks","quorum|majority"],["Read: take the highest timestamp among a quorum of replies","highest|max|largest|latest|newest"],["Read repair: write it back to a quorum before returning","read repair|write back|writeback|repair|write it back|propagat"]],
+ A:"Write: send (t, set(x, v)) to every replica and wait for a quorum of acks. Read: collect (t, v) from a quorum, take the highest t, write (t, v) back to the replicas that had an older value (read repair) and wait until a quorum has it, then return.",
+ ex:"With one writer t is a counter; with many, a write first asks a quorum for the latest timestamp."},
+{t:"l", s:"Assignment 6 · 1a", q:"In ABD, what must a read do before returning, so that reads are linearizable?",
+ k:["read repair|write back|writeback|repair|write the value back|write it back|propagat|write to"], A:"Read repair: write the value with the highest timestamp back to a quorum before returning.", ex:"Then any later read sees that value or newer."},
+{t:"l", s:"Assignment 6 · 1b", ops:LIN_OPS, q:"Four clients operate on register x (time runs to the right). Is this execution linearizable? If not, which operation is the violation?",
+ k:["b$","2$"], A:"Not linearizable: B's final get(x) → 2 is the violation.",
+ ex:"A's get(x) → 4 finished before B's final read started, so B must return 4 (or newer), not 2. C's cas(x, 2, 4) overlaps B's read, so on its own that would be fine (DDIA Fig. 9-4)."},
+{t:"l", s:"Assignment 6 · 1b", ops:LIN_OPS, q:"Same history. Which completed operation forces B's final read to return 4?",
+ k:["a$|a s","4$"], A:"A's get(x) → 4, which finished before B's final read started.", ex:"Linearizability: once any read has returned 4, every read that starts later must return 4 or newer."},
+{t:"l", s:"Assignment 6 · 2a", q:"How does the fault-tolerant (Paxos Commit style) 2PC avoid plain 2PC's blocking?",
+ pts:[["Every participant broadcasts its own vote via total order broadcast","total order|tob|broadcast"],["Every node computes the decision itself; no single coordinator to wait for","each node|every node|all nodes|itself|independent|no coordinator|no single|own"]],
+ A:"Every participant total-order-broadcasts its own vote and every node computes the outcome from the same delivered sequence, so no single node's crash can withhold the decision.", ex:"A node may vote abort on behalf of one it suspects crashed."},
+{t:"l", s:"Assignment 6 · 2b", q:"In fault-tolerant 2PC, node A may broadcast abort on behalf of B that it suspects has crashed, while B is just slow and about to vote commit. Why doesn't this race break atomicity?",
+ pts:[["Total order broadcast: every node sees the same votes in the same order","same order|total order"],["Only the first vote per participant counts","first"],["Worst case is an unnecessary abort, never an inconsistent decision","unnecessar|needless|consistent|same decision|unlucky"]], need:2,
+ A:"Total order broadcast delivers the same votes in the same order everywhere, and only the first vote per participant counts, so every node reaches the same decision; at worst an unnecessary abort.", ex:"Never inconsistent across nodes."},
+{t:"l", s:"Assignment 6 · 3a", q:"Why is an NTP-synchronised clock not enough for Spanner's external consistency, and what do TrueTime and commit wait add?",
+ pts:[["NTP's error is unknown/unbounded","unknown|unbound|how wrong|uncertain|error"],["TrueTime returns an interval [earliest, latest] with bounded uncertainty","interval|earliest|latest|bound|range"],["Commit wait: wait until the commit timestamp is surely in the past","wait"]], need:3,
+ A:"NTP gives one timestamp with an unknown (sometimes large) error, so close events on different nodes can get timestamps in the wrong real-time order. TrueTime (GPS + atomic clocks) returns an interval [earliest, latest] that contains the true time; commit wait delays making a commit visible until its timestamp is surely in the past everywhere.", ex:"Cost ≈ 2ε per write transaction."},
+{t:"l", s:"Assignment 6 · 3b", q:"Spanner uses 2PC across shards and Paxos within each shard. Why doesn't Paxos per shard give atomic cross-shard transactions by itself?",
+ pts:[["2PC provides atomic commitment across shards (all or nothing)","atomic|all or nothing|across|cross|multi|all shards"],["Paxos only makes one shard's replicas agree","within|one shard|single shard|each shard|inside|own"]],
+ A:"Paxos only makes the replicas within one shard agree on that shard's operations; it doesn't coordinate a decision across independent Paxos groups. 2PC (with each shard's Paxos leader as a participant) ensures all shards commit or all abort.", ex:"Paxos replicating the coordinator also removes 2PC's blocking."},
+{t:"l", s:"Notes ch. 6", q:"Explain why plain 2PC blocks.",
+ pts:[["Coordinator crashes after prepare, before sending the decision","coordinator|crash"],["Participants that voted ok are in doubt: can't commit or abort alone, hold locks","doubt|cannot|can t|lock|wait|block|stuck"]],
+ A:"If the coordinator crashes after prepare but before sending the decision, participants that voted ok are in doubt: either choice might contradict the coordinator, so they hold their locks and wait until it recovers.", ex:"The coordinator is a single point of failure."},
+{t:"l", s:"Notes ch. 6", q:"In 2PC, where does the coordinator record its decision before sending it, and why?",
+ k:["disk|log|stable|persist|durabl"], A:"On disk, so it can recover after a crash and resend the decision.", ex:"Participants also write their updates and vote to disk."},
+{t:"l", s:"Notes ch. 6", q:"Linearizability vs serializability: what does each concern?",
+ pts:[["Linearizability: single objects, real-time order","single|object|register|real time|recency"],["Serializability: transactions over many objects, some serial order (any)","transaction|several|many|multiple|serial order|isolation"]],
+ A:"Linearizability: single objects (registers); operations take effect atomically and respect real-time order. Serializability: transactions over many objects behave as in some serial order, no matter which (isolation in ACID).", ex:"Both together: strict serializability (one-copy serializability)."},
+{t:"l", s:"Notes ch. 6", q:"What is linearizability combined with serializability called?",
+ k:["strict serializ|one copy serializ|strict-serializ"], A:"Strict serializability (one-copy serializability)", ex:"Spanner's external consistency is this."},
+{t:"l", s:"Notes ch. 6", q:"Can compare-and-swap (cas) be made linearizable with ABD quorum reads and writes alone? What does it need?",
+ k:["no$|not|cannot|can t","total order|consensus|tob"], A:"No. It needs total order broadcast (consensus) so every replica applies cas operations in the same order.", ex:"Linearizable CAS is equivalent to consensus."},
+{t:"l", s:"Notes ch. 6", q:"Is a single multicore computer linearizable by default? Why?",
+ k:["no$|not","cache"], A:"No, because of CPU caches.", ex:"Memory barriers/fences are needed."},
+{t:"l", s:"Notes ch. 6", q:"Why are plain quorum reads (without read repair) not linearizable?",
+ k:["old|stale|previous|earlier|new value then|older"], A:"While a write is still spreading, one client may read the new value from one quorum and a later client the old value from another quorum.", ex:"ABD fixes it with read repair."},
+{t:"l", s:"Notes ch. 6", q:"Why can't linearizable systems stay available during a network partition?",
+ k:["quorum|majority|wait|cannot reach|can t reach"], A:"Every operation needs a quorum; a node that can't reach a quorum must wait or fail (CAP).", ex:"Also costs many messages, latency, and a leader bottleneck."},
+{t:"l", s:"Notes ch. 6", q:"Atomicity in ACID across several nodes is what problem, and which protocol solves it?",
+ k:["atomic commit","2pc|two phase|2 phase"], A:"Atomic commitment; two-phase commit", ex:"Serializability gives isolation; 2PC gives atomic commitment."},
+
+/* ───────────── Assignment 7 + notes: consensus & Raft ───────────── */
+{t:"k", s:"Assignment 7 · 1a", q:"Total order broadcast has two liveness properties: (4) a node that broadcasts m and doesn't crash eventually delivers m; (5) if one node delivers m, every non-crashed node eventually delivers m. Can they be merged into “if a node broadcasts m and doesn't crash, every non-crashed node eventually delivers m”?",
+ pts:[["No","no$|not equival|not the same|cannot|can t|isn t"],["If the sender crashes after one node delivered m, the others would no longer have to deliver it","crash"]],
+ A:"No. If N1 broadcasts m, N2 delivers it and then N1 crashes, the merged property no longer obliges anyone else to deliver m, so non-crashed nodes could deliver different sets of messages.", ex:"Property 5 holds regardless of whether the sender crashes."},
+{t:"k", s:"Assignment 7 · 1b", pre:RAFT_LOGS, q:"Three Raft nodes have these logs. Who was leader in term 1, term 2 and term 3?",
+ seq:"a b c", A:"Term 1: A; term 2: B; term 3: C",
+ ex:"A appended m1 and m2 in term 1 (m2 never left A). B led term 2 (m4 reached C; m5, m6 didn't). C led term 3 and appended m7."},
+{t:"k", s:"Assignment 7 · 1b(ii)", pre:RAFT_LOGS, q:"Same Raft logs. What are the possible values of commitLength at node A?",
+ n:[0,1], A:"0 or 1", ex:"Only m1 is on a majority (and on A). A's local commitLength may lag."},
+{t:"k", s:"Assignment 7 · 1b(ii)", pre:RAFT_LOGS, q:"Same Raft logs. What are the possible values of commitLength at node B (and C)?",
+ n:[0,1,2], A:"0, 1 or 2", ex:"m1 and m4 are on B and C (a majority), but the local commitLength might not reflect it yet."},
+{t:"k", s:"Assignment 7 · 1b(iii)", pre:RAFT_LOGS, q:"Same Raft logs. Node A starts an election in term 4. Can it get a quorum of votes?",
+ k:["no$|not|cannot|can t"], A:"No. B's and C's last log terms (2 and 3) are higher than A's (1), so neither votes for A.", ex:"Raft's election restriction: vote only for a log at least as up to date (last term first, then length)."},
+{t:"k", s:"Assignment 7 · 1b(iii)", pre:RAFT_LOGS, q:"Same Raft logs. Which nodes could win an election in term 4?",
+ k:["b$","c$"], not:"a b c|all", A:"B (with A's vote) and C (with A's and B's votes)", ex:"A votes for B; both A and B vote for C."},
+{t:"k", s:"Assignment 7 · 1b(iv)", pre:RAFT_LOGS, q:"Same Raft logs. B becomes leader in term 4 and replicates to C. Which prefixLen values does B send in successive LogRequests until C accepts?",
+ n:[4,3,2], A:"4, 3, 2", ex:"sentLength[C] starts at B's log length 4: C's log (length 3) is too short → refused. prefixLen 3: prefixTerm 2 (m5) ≠ C's term 3 (m7) → refused. prefixLen 2: term 2 (m4) matches → accepted with suffix m5, m6."},
+{t:"k", s:"Assignment 7 · 1b(iv)", pre:RAFT_LOGS, q:"Same: B (term 4 leader) brings C's log in line. Which entry does C discard, and what ack value does C send at the end?",
+ k:["m7"], n:4, A:"C discards m7 and acks 4", ex:"ack = prefixLen + suffix.length = 2 + 2. Safe: m7 was never on a majority, so never committed."},
+{t:"k", s:"Assignment 7 · 2a", q:"Why does a consensus algorithm need a failure detector at all?",
+ pts:[["A crashed node can't be told apart from a slow one","slow|distinguish|tell|indisting"],["Without it you might wait forever / never make progress","progress|wait|terminat|liveness|stuck|forever|decide"],["FLP","flp"]], need:2,
+ A:"In an asynchronous system no node can tell a crashed node from a slow one (FLP): waiting for certainty may never terminate. A failure detector (timeout) lets nodes stop waiting for a suspected node and make progress, and the protocol's safety must tolerate its mistakes.", ex:"Raft uses clocks only for timeouts."},
+{t:"k", s:"Assignment 7 · 2b", q:"Why is an eventually perfect failure detector (◇P) good enough for Raft's liveness, but not for a guarantee of progress within a fixed time bound?",
+ pts:[["Raft's safety never depends on the detector being right","safety|safe"],["Mistakes only cause extra elections / temporary stalls","election|delay|stall|progress|liveness|wasted"],["No promise when it becomes accurate, so no time bound","bound|time|when"]], need:2,
+ A:"Raft's safety never depends on the detector: a wrong suspicion only triggers an unnecessary election. Once the detector becomes accurate, a stable leader emerges and entries commit (eventual liveness). It never says when that happens, so a hard time bound needs a synchronous model.", ex:""},
+{t:"k", s:"Assignment 7 · 2c", q:"What goes wrong with Raft during a long network partition, and is it a safety or liveness problem?",
+ pts:[["The minority side keeps starting elections that fail; no new commits","no progress|elect|stuck|stall|cannot commit|unavailable|quorum|majority"],["It is a liveness failure; safety is preserved","liveness"]],
+ A:"The minority side can't gather a quorum, keeps timing out and starting higher-term elections that fail, and commits nothing: a liveness failure. Safety holds: no committed entry is lost and there is never more than one leader per term.", ex:"Correct but stuck."},
+{t:"k", s:"Assignment 7 · 3a", q:"What problem do Raft's term numbers solve?",
+ k:["stale|old|outdated|previous|deposed|former|split brain"], A:"They let nodes detect and reject messages from a stale (deposed) leader.", ex:"Without terms, a leader reconnecting after a partition could keep accepting writes that conflict with the new leader."},
+{t:"k", s:"Raft paper", q:"Raft splits consensus into which three subproblems?",
+ pts:[["Leader election","elect"],["Log replication","replic"],["Safety","safety"]], A:"Leader election, log replication, and safety.", ex:"Raft's design goal was understandability."},
+{t:"k", s:"Notes ch. 7", q:"State the FLP result.",
+ pts:[["No deterministic algorithm","determin"],["Asynchronous system","asynchron"],["Crash (even one node)","crash|fail|one"],["Can be guaranteed to terminate","terminat"]], need:3,
+ A:"No deterministic consensus algorithm is guaranteed to terminate in an asynchronous crash-stop system (even with one crash).", ex:"Raft assumes partial synchrony; randomised algorithms also get around FLP."},
+{t:"k", s:"Notes ch. 7", q:"Which system model do Raft and Paxos assume?",
+ pts:[["Partially synchronous","partial"],["Crash-recovery","recover"],["Fair-loss links","fair"]], need:2,
+ A:"Partial synchrony, crash-recovery nodes, fair-loss links.", ex:"Safety never depends on timing."},
+{t:"k", s:"Notes ch. 7", q:"Is “at most one leader per term” a safety or a liveness property?",
+ k:["safety"], not:"liveness", A:"Safety", ex:"Safety: nothing bad ever happens. Liveness: something good eventually happens."},
+{t:"k", s:"Notes ch. 7", q:"Is “every request sent to a correct server eventually gets a response” a safety or a liveness property?",
+ k:["liveness"], not:"safety", A:"Liveness", ex:"It promises something good eventually, with no time bound."},
+{t:"k", s:"Notes ch. 7", q:"Why can Raft never elect two leaders in the same term?",
+ pts:[["Any two majorities overlap","overlap|intersect|share|common"],["Each node votes only once per term","once|one vote|single vote|only one"]],
+ A:"A leader needs a majority, any two majorities overlap in at least one node, and that node votes only once per term.", ex:"Leaders from different terms can coexist, so a leader must hear from a quorum before deciding."},
+{t:"k", s:"Notes ch. 7", q:"Which Raft state variables are stored on disk (survive a crash)?",
+ pts:[["currentTerm","currentterm|current term"],["votedFor","votedfor|voted for"],["log","log"],["commitLength","commitlength|commit length"]], need:3,
+ A:"currentTerm, votedFor, log and commitLength. currentRole, currentLeader, votesReceived, sentLength and ackedLength are in memory.", ex:"On recovery the in-memory ones are reset."},
+{t:"k", s:"Notes ch. 7", q:"State Raft's voting condition logOk.",
+ pts:[["Candidate's last log term is higher","higher|greater|bigger|more recent|clogterm gt|last term"],["Or same last term and at least as long a log","same|equal|length|longer|at least|ge"]],
+ A:"logOk = (cLogTerm > lastTerm) ∨ (cLogTerm = lastTerm ∧ cLogLength ≥ log.length). Vote yes only if also cTerm = currentTerm and votedFor ∈ {cId, null}.", ex:"Compare last term first, then length."},
+{t:"k", s:"Notes ch. 7", q:"Raft commit rule: when may a leader commit a log prefix?",
+ pts:[["Acknowledged by a quorum (majority)","quorum|majority"],["Its last entry is from the leader's current term","current term|own term|this term|its term"]],
+ A:"When a quorum ⌈(n+1)/2⌉ has acknowledged it and the last entry of that prefix is from the current term.", ex:"Older-term entries are committed indirectly (Raft paper Fig. 8)."},
+{t:"k", s:"Notes ch. 7", q:"What is Raft's log matching property?",
+ k:["same term|same index|identical|agree"], A:"If two logs have an entry with the same term at the same index, they are identical up to that index.", ex:"It lets the follower check only prefixLen/prefixTerm."},
+{t:"k", s:"Notes ch. 7", q:"What is split brain?",
+ k:["two|multiple|more than one|2$|several|both","leader"], A:"Two (or more) nodes believing they are leader at the same time.", ex:"Raft prevents it within a term with majority votes."},
+{t:"k", s:"Notes ch. 7", q:"Is Raft Byzantine fault tolerant?",
+ k:["no$|not"], A:"No. It assumes honest (crash-recovery) nodes.", ex:"Byzantine consensus exists (blockchains) but is more complex and slower."},
+{t:"k", s:"Notes ch. 7", q:"What does a Raft leader use as a heartbeat?",
+ k:["empty|logrequest|log request|appendentries|append entries"], A:"A LogRequest with an empty suffix (sent periodically).", ex:"ReplicateLog is also called periodically."},
+{t:"k", s:"Notes ch. 7", q:"Name three systems that use consensus internally.",
+ pts:[["etcd","etcd"],["ZooKeeper","zookeeper|zoo keeper"],["Consul","consul"],["Spanner / Chubby / Kafka KRaft","spanner|chubby|kraft|kafka|cockroach"]], need:2,
+ A:"etcd (Raft), Consul (Raft), ZooKeeper (Zab), also Spanner (Paxos).", ex:""},
+
+/* ───────────── Assignment 8 + notes: eventual consistency & CRDTs ───────────── */
+{t:"e", s:"Assignment 8 · 1a", q:"Why does the operation-based (LWW) map CRDT provide strong eventual consistency?",
+ pts:[["Eventual delivery from reliable broadcast","reliable|deliver"],["Convergence: updates commute, so any delivery order gives the same state","commut|order|permut|any order"]],
+ A:"Eventual delivery follows from reliable broadcast. Convergence: state is determined by the delivered updates, and any two updates commute (different keys trivially; same key: the highest timestamp survives in any order), so all permutations give the same state.", ex:"Timestamps are unique (counter, node)."},
+{t:"e", s:"Assignment 8 · 1b", q:"How do you change the op-based map CRDT to multi-value register semantics?",
+ pts:[["A set message carries T, the timestamps of the entries it overwrites","overwrit|supersed|t set|set t|timestamps|previous"],["Sent by causal broadcast","causal"],["On delivery remove entries in T, keep the concurrent ones","remov|delet|discard|keep|concurrent|preserv"]], need:2,
+ A:"Each set message carries T = the timestamps of the values it overwrites (those currently held for the key) and is sent by causal broadcast. On delivery, remove entries whose timestamp is in T and add the new one; concurrent entries stay, so a read can return several values.", ex:"Causal delivery guarantees everything in T was already applied."},
+{t:"e", s:"Notes ch. 8", q:"Which broadcast does the operation-based LWW map CRDT need? And the multi-value version?",
+ seq:"reliable causal", A:"LWW map: reliable broadcast. Multi-value map: causal broadcast.", ex:"LWW updates commute in any order; MV needs the overwritten entries applied first."},
+{t:"e", s:"Assignment 8 · 2a", q:"What three properties must a state-based CRDT's merge operator ⊔ have?",
+ pts:[["Commutative","commut"],["Associative","associat"],["Idempotent","idempot"]], A:"Commutative, associative and idempotent.", ex:"Plain set union has all three, so merges can happen in any order, any number of times."},
+{t:"e", s:"Assignment 8 · 2b", q:"State-based multi-value map where values only grows (merge = set union of (t, k, v, T) tuples). How does a read reconstruct multi-value semantics?",
+ pts:[["Collect the timestamps that some entry's T marks as superseded","supersed|t set|in t|overwrit|mark"],["Return values whose timestamp is not superseded","not|filter|exclud|remain|left"]],
+ A:"superseded := every timestamp t′ that appears in the T of some entry for key k; return the values whose timestamp is not superseded.", ex:"Filtering at read time keeps the read order-independent."},
+{t:"e", s:"Assignment 8 · 2c", q:"Why may the op-based multi-value CRDT delete overwritten data at delivery time, but the state-based one must not delete at merge time?",
+ pts:[["Op-based: causal, at-most-once delivery means everything it depends on is already applied","causal|already|exactly once|at most once|depend"],["State-based: merges happen in any order, possibly with stale states, which would resurrect or lose data","stale|any order|resurrect|come back|reappear|old state|lose|lost"]],
+ A:"Causal broadcast guarantees an overwriting write arrives after everything it depends on, and each message is delivered once, so deleting then is safe. State-based merges can happen in any order, including with a stale replica's state, so deleting at merge would let old entries come back or lose data still needed.", ex:"Hence tombstones / T sets kept and filtered at read time."},
+{t:"e", s:"Assignment 8 · 3a", q:"Does Dynamo (vector clocks + application conflict resolution) give strong eventual consistency like a CRDT?",
+ pts:[["No","no$|not"],["It gives eventual delivery, but convergence is left to the application merging siblings","applicat|client|merge|sibling"]],
+ A:"No. It ensures eventual delivery and detects concurrent versions, but the client must read the siblings and merge them; the store itself doesn't guarantee convergence. A CRDT converges automatically.", ex:""},
+{t:"e", s:"Assignment 8 · 3b", q:"Two replicas concurrently add item X and item Y to a shopping cart. What does the cart contain after reconciliation under last-writer-wins, versus multi-value + business-logic merge?",
+ pts:[["LWW: only one of X or Y survives","only one|either|one of|lost|lose|discard|drop"],["Multi-value merge: both X and Y","both|x and y|union|x y"]],
+ A:"LWW: only {X} or {Y}, the other is silently discarded. Multi-value with an application merge: {X, Y}.", ex:"Preserving concurrent values is what makes union-style reconciliation possible."},
+{t:"e", s:"Notes ch. 8", q:"State the CAP choice during a network partition.",
+ pts:[["Consistent (linearizable): wait or fail","consisten|lineariz"],["Available: answer from local, possibly stale state","availab"]],
+ A:"A replica that can't reach the others either stays consistent (linearizable) by waiting or failing, or stays available by answering from local, possibly stale state.", ex:"“Pick 2 of 3” is misleading: the choice is only forced during a partition."},
+{t:"e", s:"Notes ch. 8", q:"An offline calendar app: consistency or availability?",
+ k:["availab"], A:"Availability (it keeps working offline and syncs later)", ex:"Optimistic replication."},
+{t:"e", s:"Notes ch. 8", q:"Define (plain) eventual consistency, as Vogels does.",
+ pts:[["If no new updates are made","no new|no more|no further|stop|cease|no updates"],["Eventually all reads return the last updated value","last|latest|same"]],
+ A:"If no new updates are made, eventually all reads return the last updated value.", ex:"Weak: says nothing while updates continue. SEC adds convergence."},
+{t:"e", s:"Notes ch. 8", q:"Minimum communication each problem must wait for: atomic commit, consensus, eventual consistency (all, a quorum, or local replica only)?",
+ seq:"all quorum local", al:{majority:"quorum",none:"local",nothing:"local",own:"local"}, A:"Atomic commit: all participating nodes; consensus: a quorum; eventual consistency: local replica only.",
+ ex:"Atomic commit and consensus need partial synchrony; EC and causal broadcast work in an asynchronous model."},
+{t:"e", s:"Notes ch. 8", q:"Operation-based vs state-based CRDTs: what does each send, and which network does each need?",
+ pts:[["Op-based sends each operation; needs reliable (sometimes causal) broadcast","operation|op$|each update"],["State-based sends the whole state; best-effort/gossip is enough","whole state|entire state|full state|state"],["Network: reliable vs best-effort","reliable|best effort|gossip|best"]], need:2,
+ A:"Op-based sends each operation (small) and needs reliable, sometimes causal, broadcast; concurrent ops must commute. State-based sends the whole state (large) and merges with ⊔; best-effort broadcast/gossip is enough since it tolerates loss, duplication and reordering.", ex:""},
+{t:"e", s:"Notes ch. 8", q:"Google Docs uses which technique for collaborative editing, and what does it require?",
+ pts:[["Operational transformation","operational|ot$|transform"],["Total order broadcast via a central server","total|server|central|leader"]],
+ A:"Operational transformation (OT), which adjusts each operation's index against concurrent ones; it needs total order broadcast through a leader server.", ex:"Text CRDTs need only causal broadcast."},
+{t:"e", s:"Notes ch. 8", q:"In a text CRDT with rational positions, why are inserts and deletes sent by causal broadcast?",
+ k:["insert|before|delet"], A:"So a character is always inserted before it is deleted (the delete causally depends on the insert).", ex:"No total order is needed."},
+{t:"e", s:"Notes ch. 8", q:"Last-writer-wins converges, but at what cost?",
+ k:["lost|lose|discard|drop|silent"], A:"One of two concurrent writes is silently lost.", ex:"Mock 10."},
+{t:"e", s:"Dynamo paper", q:"Dynamo's typical (N, R, W) configuration?",
+ n:[3,2,2], A:"(3, 2, 2)", ex:"R + W = 4 > N = 3."},
+{t:"e", s:"Dynamo paper", q:"How does Dynamo place keys on nodes?",
+ k:["consistent hash|hash ring|ring"], A:"Consistent hashing on a ring; each key is stored on N nodes (its preference list).", ex:"Virtual nodes balance load."},
+{t:"e", s:"Dynamo paper", q:"How does Dynamo keep accepting writes when the preferred nodes are down?",
+ k:["sloppy|hinted"], A:"Sloppy quorum and hinted handoff: write to other healthy nodes, which hand the data back later.", ex:"It chooses availability over consistency (always writable)."},
+{t:"e", s:"Dynamo paper", q:"Dynamo's anti-entropy uses which data structure to find differences quickly?",
+ k:["merkle|hash tree"], A:"Merkle trees", ex:"Gossip is used for membership and failure detection."},
+
+/* ───────────── ML systems & FedAvg ───────────── */
+{t:"f", s:"FedAvg paper", q:"Name the four properties of the federated setting from the FedAvg paper.",
+ pts:[["Non-IID","iid"],["Unbalanced","unbalanc|imbalanc"],["Massively distributed","massive"],["Limited communication","communicat|offline|limited"]], need:3,
+ A:"Non-IID data, unbalanced (some clients have much more data), massively distributed (more clients than examples per client), limited communication (clients offline, slow, expensive).", ex:"Paper p. 2."},
+{t:"f", s:"FedAvg paper", q:"FedAvg with E = 1 local epoch and B = ∞ (full local batch) is equivalent to what?",
+ k:["fedsgd|fed sgd"], A:"FedSGD", ex:"One full-batch gradient step per client per round; FedAvg gains from more local computation."},
+{t:"f", s:"FedAvg paper", q:"In FedAvg, what do C, E and B stand for?",
+ pts:[["C: fraction of clients per round","fraction|share|proportion|percent|clients"],["E: local epochs per round","epoch"],["B: local minibatch size","batch|minibatch"]],
+ A:"C: fraction of clients selected each round; E: local epochs per round; B: local minibatch size (B = ∞ means all local data).", ex:"Local updates per round u = E·n<sub>k</sub>/B."},
+{t:"f", s:"FedAvg paper", q:"Why does every FedAvg round start all clients from the same shared model w<sub>t</sub> (Figure 1)?",
+ pts:[["Averaging models from different initialisations can be worse than either","different|independent|worse|separate"],["From the same start, averaging works well","same|shared|common"]], need:1,
+ A:"Averaging two models trained from different starting points can be worse than either; from the same start it works well. So rounds are synchronous from a shared w<sub>t</sub>.", ex:"Paper p. 4."},
+{t:"f", s:"FedAvg paper", q:"Why does FedAvg not use asynchronous SGD (as in DistBelief) in the federated setting?",
+ k:["communicat|round|bandwidth|number of updates|too many|prohibit"], A:"It would need a prohibitive number of updates; communication is the bottleneck, so FedAvg spends more local computation to need fewer rounds.", ex:"Up to 10–100× fewer rounds than FedSGD."},
+{t:"f", s:"FedAvg paper", q:"What does the FedAvg paper list as issues a deployed system must handle but leaves out of scope?",
+ pts:[["Client datasets that change (data added and deleted)","chang|added|delet"],["Client availability that correlates with the data","availab|correl"],["Clients that never respond or send corrupted updates","respond|corrupt|drop|never"]], need:2,
+ A:"Client datasets that change as data is added and deleted; client availability that correlates with the local data distribution; and clients that don't respond or send corrupted updates.", ex:"Paper p. 2; useful quotes for Part B."},
+{t:"f", s:"Notes ch. 8", q:"Is FedAvg's weighted average idempotent like a CRDT merge? What happens if the same update is averaged in twice?",
+ k:["no$|not","twice|double|more weight|bias|counted"], A:"No. Averaging the same update twice counts it twice (gives it extra weight).", ex:"So retried uploads need dedup, e.g. keyed by (client, round)."},
+{t:"f", s:"Krum paper", q:"Plain averaging of worker gradients tolerates how many Byzantine workers?",
+ k:["0$|zero|none|not even one|no$|not one"], A:"Zero: one Byzantine worker can drive the average to any value.", ex:"Linear aggregation rules are not robust."},
+{t:"f", s:"Krum paper", q:"How does Krum choose an update, and what does it require of n and f?",
+ pts:[["Picks the update closest to its n − f − 2 nearest neighbours (lowest score)","closest|nearest|neighbo|distance"],["Requires n > 2f + 2","2 f 2|2f 2"]],
+ A:"It scores each vector by the sum of squared distances to its n − f − 2 nearest neighbours and picks the lowest; requires 2f + 2 &lt; n.", ex:"Alternatives: coordinate-wise median, trimmed mean."},
+{t:"f", s:"SSP paper", q:"Stale synchronous parallel (SSP) with staleness bound s = 0 is the same as what? And s = ∞?",
+ k:["bsp|bulk synchronous|synchronous","async|asynchronous"], A:"s = 0: bulk synchronous parallel (BSP, a barrier every iteration); s = ∞: fully asynchronous.", ex:"SSP: the fastest worker may be at most s steps ahead of the slowest."},
+{t:"f", s:"DistBelief paper", q:"What is Downpour SGD?",
+ pts:[["Asynchronous SGD","asynchron"],["Sharded parameter server; model replicas push gradients, pull parameters","parameter server|shard|push|pull"],["Updates can be stale","stale|old"]], need:2,
+ A:"Asynchronous SGD in DistBelief: many model replicas fetch parameters from and push gradients to a sharded parameter server independently, so updates can be stale.", ex:"Like eventual consistency; works because gradient updates are additive."},
+{t:"f", s:"DistBelief paper", q:"Data parallelism vs model parallelism?",
+ pts:[["Data parallel: replicas of the model train on different data shards","data shard|different data|split the data|copies of the model|replica"],["Model parallel: the model itself is split across machines","model is split|split the model|partition the model|parts of the model|layers|across machines"]], need:2,
+ A:"Data parallelism: each worker holds a model replica and trains on its own data shard. Model parallelism: one model is partitioned across machines.", ex:"DistBelief uses both."},
+{t:"f", s:"Parameter server paper", q:"In the parameter server architecture, what do servers and workers do?",
+ pts:[["Servers hold the shared parameters","server|hold|store|parameter"],["Workers compute on data and push updates / pull parameters","push|pull|worker"]],
+ A:"Servers hold (shards of) the shared parameters; workers compute on their data and push updates and pull parameters. Consistency is configurable: sequential, eventual, bounded delay.", ex:"Li et al. 2014."},
+{t:"f", s:"Notes ch. 9", q:"Synchronous all-reduce training corresponds to which consistency model from Part I, and what is its main cost?",
+ k:["strong|smr|state machine|lineariz|sequential","straggler|slowest|slow"], A:"Strong consistency / state machine replication (everyone applies the same update); its cost is waiting for the slowest worker (stragglers).", ex:"A crashed worker stalls the step unless backups/timeouts are used."},
+];
+
+/* ───────────── Generators: fresh numbers every time ───────────── */
+const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const vec = v => "⟨" + v.join(", ") + "⟩";
+const fmt = x => String(+x.toPrecision(6));
+const NODES = "ABCD";
+
+function execRun(x) {
+  const toks = x.trim().split(/\s+/), msgs = {}, ev = [], last = {};
+  const n = Math.max(...toks.filter(t => t.includes(":")).flatMap(t => t.split(":")[1].split(">").map(c => NODES.indexOf(c)))) + 1;
+  const L = Array(n).fill(0), V = [...Array(n)].map(() => Array(n).fill(0));
+  for (const t of toks) {
+    let e;
+    if (t.includes(":")) {
+      const [m, ft] = t.split(":"), [f, to] = ft.split(">").map(c => NODES.indexOf(c));
+      L[f]++; V[f][f]++;
+      msgs[m] = { f, to, L: L[f], V: [...V[f]] };
+      e = { kind: "send", m, node: f, L: L[f], V: [...V[f]], name: `send(${m}) at ${NODES[f]}` };
+    } else {
+      const s = msgs[t], i = s.to;
+      L[i] = Math.max(L[i], s.L) + 1;
+      V[i] = V[i].map((v, j) => Math.max(v, s.V[j])); V[i][i]++;
+      e = { kind: "recv", m: t, node: i, L: L[i], V: [...V[i]], name: `receive(${t}) at ${NODES[i]}` };
+      e.from = ev.find(x => x.kind === "send" && x.m === t);
+    }
+    e.depth = Math.max(last[e.node] ? last[e.node].depth + 1 : 1, e.from ? e.from.depth + 1 : 1);
+    last[e.node] = e; ev.push(e);
+  }
+  return { n, ev };
+}
+function vrel(a, b) {
+  const le = a.every((x, i) => x <= b[i]), ge = a.every((x, i) => x >= b[i]);
+  return le && !ge ? "ab" : ge && !le ? "ba" : le && ge ? "eq" : "c";
+}
+const RELTXT = { ab: "a → b", ba: "b → a", c: "a ∥ b (concurrent)" };
+function randomExec(nodes, msgs) {
+  const toks = [], pending = []; let sent = 0;
+  while (sent < msgs || pending.length) {
+    if (sent < msgs && (!pending.length || Math.random() < 0.55)) {
+      const f = ri(0, nodes - 1); let to = ri(0, nodes - 2); if (to >= f) to++;
+      sent++; toks.push(`m${sent}:${NODES[f]}>${NODES[to]}`); pending.push(`m${sent}`);
+    } else toks.push(pending.splice(ri(0, pending.length - 1), 1)[0]);
+  }
+  return toks.join(" ");
+}
+
+const G = {
+  downtime() {
+    const av = pick([99, 99.5, 99.9, 99.95, 99.99, 99.999]);
+    const [pn, pm] = pick([["30-day month (43,200 minutes)", 43200], ["year (525,600 minutes)", 525600], ["day (1,440 minutes)", 1440], ["week (10,080 minutes)", 10080]]);
+    let d = pm * (100 - av) / 100, unit = "minutes";
+    if (d < 1) { d *= 60; unit = "seconds"; }
+    return { t:"i", q:`An SLA promises ${av}% availability. How much downtime does it allow per ${pn}? Answer in ${unit}.`, n:+d.toFixed(4),
+      A:`${fmt(d)} ${unit}`, ex:`Downtime = period × (100% − availability) = ${pm.toLocaleString("en")} × ${fmt((100 - av) / 100)} = ${fmt(pm * (100 - av) / 100)} min${unit === "seconds" ? ` = ${fmt(d)} s` : ""}.` };
+  },
+  availability() {
+    const [d, av] = pick([[432, 99], [216, 99.5], [43.2, 99.9], [21.6, 99.95], [4.32, 99.99], [0.432, 99.999]]);
+    return { t:"i", q:`A service was down ${d} minutes in a 30-day month (43,200 minutes). What was its availability, in percent?`, n:av, tol:0.0005,
+      A:`${av}%`, ex:`Downtime fraction = ${d} / 43,200 = ${fmt(d / 43200)} = ${fmt(100 - av)}%, so availability = 100% − ${fmt(100 - av)}% = ${av}%.` };
+  },
+  vectorCompare() {
+    const n = pick([3, 3, 4]), a = Array.from({ length: n }, () => ri(0, 4)), r = pick(["ab", "ba", "c", "c"]);
+    let b = a.map(x => x + (Math.random() < 0.5 ? ri(0, 2) : 0));
+    if (r === "c") { const i = ri(0, n - 1); let j = ri(0, n - 2); if (j >= i) j++; b = [...a]; b[i] += ri(1, 3); a[j] += ri(1, 3); }
+    else if (vrel(a, b) !== "ab") b[ri(0, n - 1)] += 1;
+    const [va, vb] = r === "ba" ? [b, a] : [a, b];
+    return { t:"c", q:`V(a) = ${vec(va)} and V(b) = ${vec(vb)}. What is the relation between a and b (a → b, b → a, or a ∥ b)?`, rel:[r],
+      A:RELTXT[r], ex: r === "c" ? "Some entry of V(a) is bigger and another is smaller, so neither V(a) ≤ V(b) nor V(b) ≤ V(a): concurrent." : `Every entry of ${r === "ab" ? "V(a) ≤ V(b)" : "V(b) ≤ V(a)"} and the vectors differ, so ${RELTXT[r]}.` };
+  },
+  lamportExec() {
+    let x; do x = randomExec(3, ri(4, 6)); while (!/C/.test(x));
+    const { ev } = execRun(x), kind = pick(["L", "L", "V", "rel", "node"]);
+    const work = ev.map(e => `${e.name}: L = ${e.L}, V = ${vec(e.V)}`).join("<br>");
+    if (kind === "rel") {
+      let a, b; do { a = pick(ev); b = pick(ev); } while (a === b || a.node === b.node && Math.random() < 0.7);
+      const r = vrel(a.V, b.V);
+      return { t:"c", x, q:`Lamport and vector clocks start at 0 and every dot is a send or receive. a = ${a.name}, b = ${b.name}. Relation: a → b, b → a, or a ∥ b?`, rel:[r],
+        A:RELTXT[r], ex:`V(a) = ${vec(a.V)}, V(b) = ${vec(b.V)}.<br>${work}` };
+    }
+    if (kind === "node") {
+      const node = pick([...new Set(ev.map(e => e.node))]), list = ev.filter(e => e.node === node).map(e => e.L);
+      return { t:"c", x, q:`All clocks start at 0, every dot is a send or receive, and the nodes follow the Lamport clock algorithm. Give the Lamport timestamps of node ${NODES[node]}'s events, top to bottom.`, n:list,
+        A:list.join(", "), ex:work };
+    }
+    const e = pick(ev);
+    return kind === "L"
+      ? { t:"c", x, q:`All clocks start at 0, every dot is a send or receive, and the nodes follow the Lamport clock algorithm. What is the Lamport timestamp of ${e.name}?`, n:e.L, A:String(e.L), ex:work }
+      : { t:"c", x, q:`All vector clocks start at ⟨0,0,0⟩ (entries ⟨A,B,C⟩) and every dot is a send or receive. What is the vector timestamp of ${e.name}?`, n:e.V, A:vec(e.V), ex:work };
+  },
+  lamportRecv() {
+    const c = ri(0, 12), t = ri(0, 14);
+    return { t:"c", q:`A node's Lamport clock is ${c}. It receives a message carrying timestamp ${t}. What is its clock after the receive event?`, n:Math.max(c, t) + 1,
+      A:String(Math.max(c, t) + 1), ex:`t := max(${c}, ${t}) + 1 = ${Math.max(c, t) + 1}.` };
+  },
+  vectorRecv() {
+    const n = 3, i = ri(0, 2), own = Array.from({ length: n }, () => ri(0, 4)), inc = Array.from({ length: n }, () => ri(0, 4));
+    own[i] = Math.max(own[i], 1);
+    const m = own.map((v, j) => Math.max(v, inc[j])); const r = [...m]; r[i]++;
+    return { t:"c", q:`Node ${NODES[i]} (vector entries ⟨A,B,C⟩) has vector clock ${vec(own)} and receives a message carrying ${vec(inc)}. What is ${NODES[i]}'s vector clock after the receive event?`, n:r,
+      A:vec(r), ex:`Entrywise max: ${vec(m)}, then add 1 to ${NODES[i]}'s own entry: ${vec(r)}.` };
+  },
+  ntp() {
+    const t1 = ri(0, 60) * 5, d1 = ri(1, 20), d2 = d1 + 2 * ri(-4, 4), skew = ri(-80, 80), p = ri(1, 6);
+    const D2 = d2 >= 1 ? d2 : d1, t2 = t1 + d1 + skew, t3 = t2 + p, t4 = t3 - skew + D2;
+    const delta = (t4 - t1) - (t3 - t2), theta = (t2 - t1 + t3 - t4) / 2;
+    return { t:"c", q:`NTP: the client sends a request at t1 = ${t1} ms (client clock); the server receives it at t2 = ${t2} ms and replies at t3 = ${t3} ms (server clock); the client receives the reply at t4 = ${t4} ms. Compute the round-trip delay δ, the estimated skew θ (server − client) and the maximum error of θ.`,
+      n:[delta, theta, delta / 2], A:`δ = ${delta} ms, θ = ${theta} ms, max error = ${delta / 2} ms`,
+      ex:`δ = (t4 − t1) − (t3 − t2) = ${t4 - t1} − ${t3 - t2} = ${delta}. θ = (t2 − t1 + t3 − t4)/2 = (${t2 - t1} + ${t3 - t4})/2 = ${theta} (= t3 + δ/2 − t4). Max error δ/2 = ${delta / 2} ms.` };
+  },
+  ntpAction() {
+    const [s, act, why] = pick([
+      [`${ri(1, 120)} ms`, "slew", "under 125 ms → slew (speed up or slow down by up to 500 ppm)"],
+      [`${ri(130, 950)} ms`, "step", "between 125 ms and 1,000 s → step (jump; the clock may go backwards)"],
+      [`${ri(2, 900)} s`, "step", "between 125 ms and 1,000 s → step (jump; the clock may go backwards)"],
+      [`${ri(1001, 9000)} s`, "panic", "1,000 s or more → panic (do nothing, leave it to a human)"]]);
+    return { t:"c", q:`NTP estimates a clock skew of ${s}. What does the NTP client do: slew, step or panic?`, k:[act], A:act[0].toUpperCase() + act.slice(1), ex:`Skew ${s}: ${why}.` };
+  },
+  drift() {
+    const ppm = pick([1, 5, 10, 20, 50, 100, 200]), [pn, sec] = pick([["one hour", 3600], ["one day", 86400], ["one week", 604800]]);
+    const err = ppm * 1e-6 * sec, ms = err < 10;
+    const v = ms ? err * 1000 : err;
+    return { t:"c", q:`A quartz clock drifts at ${ppm} ppm. How far off can it get over ${pn}? Answer in ${ms ? "milliseconds" : "seconds"}.`, n:+v.toFixed(4),
+      A:`${fmt(v)} ${ms ? "ms" : "s"}`, ex:`${ppm} ppm = ${ppm} µs per second. ${ppm} × 10⁻⁶ × ${sec.toLocaleString("en")} s = ${fmt(err)} s. (1 ppm ≈ 86 ms per day ≈ 32 s per year.)` };
+  },
+  quorum() {
+    const n = ri(3, 9), kind = pick(["minR", "tol", "ok"]);
+    if (kind === "minR") {
+      const w = ri(Math.ceil(n / 2), n), r = n - w + 1;
+      return { t:"r", q:`${n} replicas, write quorum w = ${w}. What is the smallest read quorum r that guarantees a read sees the latest write?`, n:r, A:`r = ${r}`, ex:`Need r + w > n: r > ${n} − ${w} = ${n - w}, so r = ${r}.` };
+    }
+    const w = ri(1, n), r = ri(1, n);
+    if (kind === "ok") {
+      const ok = r + w > n;
+      return { t:"r", q:`${n} replicas with w = ${w} and r = ${r}. Is read-after-write consistency guaranteed (yes/no)?`, k:[ok ? "yes" : "no$|not"], A:ok ? "Yes" : "No",
+        ex:`r + w = ${r + w} ${ok ? ">" : "≤"} n = ${n}${ok ? ", so every read quorum overlaps every write quorum." : ", so a read quorum can miss every replica that has the write."}` };
+    }
+    const r2 = Math.max(r, n - w + 1);
+    return { t:"r", q:`${n} replicas with w = ${w} and r = ${r2}. How many replicas can be unavailable while reads still succeed, and while writes still succeed?`, n:[n - r2, n - w],
+      A:`Reads: ${n - r2}, writes: ${n - w}`, ex:`Reads tolerate n − r = ${n - r2}; writes tolerate n − w = ${n - w}.` };
+  },
+  byzantine() {
+    if (Math.random() < 0.5) {
+      const n = ri(3, 60), f = Math.floor((n - 1) / 3);
+      return { t:"m", q:`Byzantine agreement with unsigned messages among ${n} nodes. What is the largest number of Byzantine (malicious) nodes it can tolerate?`, n:f, A:String(f), ex:`n ≥ 3f + 1 ⇒ f ≤ (n − 1)/3 = ${fmt((n - 1) / 3)} ⇒ f = ${f}.` };
+    }
+    const f = ri(1, 12);
+    return { t:"m", q:`To tolerate f = ${f} Byzantine nodes with unsigned messages, what is the minimum number of nodes?`, n:3 * f + 1, A:String(3 * f + 1), ex:`n ≥ 3f + 1 = ${3 * f + 1}.` };
+  },
+  raftMajority() {
+    const n = ri(3, 9), maj = Math.floor(n / 2) + 1;
+    if (Math.random() < 0.5)
+      return { t:"k", q:`A Raft cluster has ${n} nodes. How many votes does a candidate need, and how many node crashes can the cluster tolerate while still making progress?`, n:[maj, n - maj],
+        A:`${maj} votes; tolerates ${n - maj} crashes`, ex:`Majority = ⌊n/2⌋ + 1 = ${maj}; crashes tolerated = n − majority = ${n - maj}.` };
+    const a = ri(1, n - 1), b = n - a, side = a >= maj ? "first" : b >= maj ? "second" : "neither";
+    const names = [...Array(n)].map((_, i) => String.fromCharCode(65 + i)), g1 = names.slice(0, a).join(", "), g2 = names.slice(a).join(", ");
+    return { t:"k", q:`A partition splits a ${n}-node Raft cluster into {${g1}} and {${g2}}. On which side can a leader be elected: first, second, or neither?`,
+      k:[side === "neither" ? "neither|none|no side|nobody|no leader|no$" : side], not: side === "neither" ? "both" : "both|neither",
+      A:side === "neither" ? "Neither" : `Only the ${side} side`, ex:`A leader needs ${maj} votes. Side sizes: ${a} and ${b}.` };
+  },
+  twoPC() {
+    const p = ri(2, 12);
+    return { t:"l", q:`A separate coordinator runs two-phase commit with ${p} participants, all of which reply ok. Counting prepare messages, replies, and decision messages, how many messages in total?`, n:3 * p,
+      A:String(3 * p), ex:`${p} prepares + ${p} replies + ${p} decisions = 3 × ${p} = ${3 * p}.` };
+  },
+  commute() {
+    const x = ri(1, 6), a = ri(1, 5), b = ri(2, 4);
+    const A1 = (x + a) * b, B1 = x * b + a;
+    return { t:"r", q:`Replicas A and B both start with x = ${x}. Concurrent updates: u1 is x := x + ${a} and u2 is x := ${b}x. A applies u1 then u2; B applies u2 then u1. What is x at A and at B?`, n:[A1, B1],
+      A:`A: ${A1}, B: ${B1}`, ex:`A: (${x} + ${a}) · ${b} = ${A1}. B: ${x} · ${b} + ${a} = ${B1}. They don't commute, so total order broadcast is needed.` };
+  },
+  lww() {
+    const vals = ["red", "blue", "green", "black", "white"].sort(() => Math.random() - 0.5), k = ri(2, 3);
+    const ops = []; for (let i = 0; i < k; i++) { let ts; do ts = [ri(1, 4), pick("ABC")]; while (ops.some(o => o.ts + "" === ts + "")); ops.push({ ts, v: vals[i] }); }
+    const win = [...ops].sort((p, q) => p.ts[0] - q.ts[0] || (p.ts[1] < q.ts[1] ? -1 : 1)).pop();
+    return { t:"e", q:`LWW map CRDT with Lamport timestamps (counter, node), compared by counter first, ties broken A &lt; B &lt; C. Operations on key “colour”: ${ops.map(o => `(${o.ts[0]}, ${o.ts[1]}) → “${o.v}”`).join("; ")}. After every replica delivers all of them in any order, what is “colour”?`,
+      k:[win.v], not:"both", A:`“${win.v}”`, ex:`The greatest timestamp is (${win.ts.join(", ")}). Counter first; equal counters are decided by node ID.` };
+  },
+  raftVote() {
+    const T = ri(2, 6), L = ri(2, 8), LT = ri(1, T - 1), voted = pick([null, null, "C"]);
+    const cT = pick([T - 1, T, T + 1, T + 1, T + 2]), cL = Math.max(1, L + ri(-2, 2)), cLT = Math.max(1, Math.min(cT, LT + ri(-1, 1)));
+    let term = T, vf = voted;
+    if (cT > term) { term = cT; vf = null; }
+    const logOk = cLT > LT || (cLT === LT && cL >= L), grant = cT === term && logOk && (vf === null || vf === "B");
+    const why = [cT > T ? `cTerm ${cT} > ${T}: D adopts term ${cT} and clears votedFor.` : cT < T ? `cTerm ${cT} &lt; currentTerm ${T}: refuse.` : `Same term ${T}.`,
+      `logOk: ${cLT > LT ? `${cLT} > ${LT}` : cLT === LT ? `${cLT} = ${LT} and ${cL} ${cL >= L ? "≥" : "&lt;"} ${L}` : `${cLT} &lt; ${LT}`} → ${logOk}.`,
+      cT === term && vf === "C" ? "D already voted for C in this term." : ""].join(" ");
+    return { t:"k", q:`Raft node D: currentTerm = ${T}, votedFor = ${voted ?? "null"}, its log has ${L} entries and the last one has term ${LT}. It receives (VoteRequest, cId = B, cTerm = ${cT}, cLogLength = ${cL}, cLogTerm = ${cLT}). Does D grant the vote, and what is D's currentTerm afterwards?`,
+      k:[grant ? "grant|yes|vote for b|votes for b" : "refus|no$|deni|reject|not grant|does not grant|doesn t grant", `${term}$`], not: grant ? "refus|not grant|deni|reject|no$" : undefined,
+      A:`${grant ? "Granted" : "Refused"}; currentTerm = ${term}`, ex:why };
+  },
+  faultProb() {
+    const [p, n] = pick([[0.1, 2], [0.1, 3], [0.5, 2], [0.5, 3], [0.01, 2], [0.01, 3]]);
+    if (Math.random() < 0.5) return { t:"r", q:`Each of ${n} replicas is faulty independently with probability ${p}. What is the probability that all ${n} are faulty? (decimal)`, n:+(p ** n).toPrecision(6), A:fmt(p ** n), ex:`pⁿ = ${p}^${n} = ${fmt(p ** n)}.` };
+    const v = 1 - (1 - p) ** n;
+    return { t:"r", q:`Each of ${n} replicas is faulty independently with probability ${p}. What is the probability that at least one is faulty? (decimal)`, n:+v.toPrecision(6), A:fmt(v), ex:`1 − (1 − p)ⁿ = 1 − ${fmt(1 - p)}^${n} = ${fmt(v)}.` };
+  },
+  fedAvg() {
+    const k = ri(2, 3), cs = [...Array(k)].map(() => ({ n: pick([100, 200, 300, 400, 500, 1000]), w: ri(0, 10) / 10 }));
+    const tot = cs.reduce((s, c) => s + c.n, 0), w = cs.reduce((s, c) => s + c.n * c.w, 0) / tot;
+    return { t:"f", q:`A FedAvg round with ${k} clients: ${cs.map((c, i) => `client ${i + 1} has n = ${c.n} examples and returns parameter value ${c.w}`).join("; ")}. What is the new global parameter value?`, n:+w.toFixed(4),
+      A:fmt(w), ex:`w<sub>t+1</sub> = Σ (n<sub>k</sub>/m<sub>t</sub>) w<sub>k</sub> = (${cs.map(c => `${c.n}·${c.w}`).join(" + ")}) / ${tot} = ${fmt(w * tot)} / ${tot} = ${fmt(w)}.` };
+  },
+  fedUpdates() {
+    const B = pick([10, 20, 50]), nk = B * ri(2, 30), E = ri(1, 5), u = E * nk / B;
+    return { t:"f", q:`FedAvg: client k has n<sub>k</sub> = ${nk} examples, E = ${E} local epochs and minibatch size B = ${B}. How many local updates does it do per round?`, n:u,
+      A:String(u), ex:`u<sub>k</sub> = E · n<sub>k</sub> / B = ${E} · ${nk} / ${B} = ${u}.` };
+  },
+  fedClients() {
+    const C = pick([0, 0.01, 0.05, 0.1, 0.2, 0.5, 1]), K = pick([10, 20, 50, 100, 1000]), m = Math.max(Math.round(C * K), 1);
+    return { t:"f", q:`FedAvg with K = ${K} clients and C = ${C}. How many clients take part in each round?`, n:m, A:String(m), ex:`m = max(C · K, 1) = max(${fmt(C * K)}, 1) = ${m}.` };
+  },
+  ringAllReduce() {
+    const N = ri(2, 32);
+    return { t:"f", q:`Ring all-reduce across N = ${N} workers. How many communication steps does it take (scatter-reduce plus all-gather)?`, n:2 * (N - 1),
+      A:String(2 * (N - 1)), ex:`2(N − 1) = 2 · ${N - 1} = ${2 * (N - 1)}. Each worker sends ≈ 2(N − 1)/N × the data size.` };
+  },
+  causalDeps() {
+    const i = ri(0, 2), del = [ri(0, 4), ri(0, 4), ri(0, 4)], seq = ri(0, 3); del[i] = ri(Math.max(0, seq - 1), seq);
+    const d = [...del]; d[i] = seq;
+    return { t:"b", q:`Causal broadcast (vectors ⟨A,B,C⟩). Node ${NODES[i]} has delivered = ${vec(del)} and sendSeq = ${seq}. It broadcasts a message. Which deps vector is attached?`, n:d,
+      A:vec(d), ex:`deps := delivered, then deps[${NODES[i]}] := sendSeq = ${seq}. Then sendSeq becomes ${seq + 1}.` };
+  },
+  causalDeliverable() {
+    const del = [ri(0, 3), ri(0, 3), ri(0, 3)], deps = del.map(v => Math.max(0, v + ri(-1, 1))), ok = deps.every((v, j) => v <= del[j]);
+    return { t:"b", q:`Causal broadcast (vectors ⟨A,B,C⟩). Node C has delivered = ${vec(del)}. A message arrives with deps = ${vec(deps)}. Can C deliver it now (yes/no)?`,
+      k:[ok ? "yes" : "no$|not|buffer|wait"], A:ok ? "Yes" : "No: it stays in the buffer", ex:`Deliverable iff deps ≤ delivered entry by entry: ${deps.map((v, j) => `${v} ${v <= del[j] ? "≤" : ">"} ${del[j]}`).join(", ")}.` };
+  },
+  textPos() {
+    const ps = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]; let a = ri(0, 7), b = ri(a + 1, 8);
+    const m = (ps[a] + ps[b]) / 2;
+    return { t:"e", q:`Text CRDT with rational positions between 0 (start) and 1 (end). A user inserts a character between the characters at positions ${ps[a]} and ${ps[b]}. What position does the new character get?`, n:m,
+      A:String(m), ex:`(p1 + p2)/2 = (${ps[a]} + ${ps[b]})/2 = ${m}. Ties between concurrent inserts are broken by node ID.` };
+  },
+};
+
+/* ───────────── Grading ───────────── */
+function norm(s) {
+  return " " + String(s).toLowerCase()
+    .replace(/→|->|=>|⇒|⟶/g, " hb ").replace(/∥|\|\|/g, " conc ").replace(/[◇⋄]/g, " diamond ").replace(/[µμ]/g, "u")
+    .replace(/∞/g, " inf ").replace(/²/g, "2").replace(/≥/g, " ge ").replace(/≤/g, " le ").replace(/>/g, " gt ").replace(/</g, " lt ")
+    .replace(/[^a-z0-9.Ͱ-Ͽ]+/g, " ").replace(/(\d)([a-zͰ-Ͽ])/g, "$1 $2")
+    .replace(/\.(?!\d)|(?<!\d)\./g, " ").replace(/\s+/g, " ").trim() + " ";
+}
+function hit(ni, alt) {
+  const whole = alt.endsWith("$"), a = norm(whole ? alt.slice(0, -1) : alt).trim();
+  if (!a) return false;
+  return ni.includes(" " + a + (whole || /^[\d. ]+$/.test(a) ? " " : ""));
+}
+const group = (ni, g) => g.split("|").some(alt => hit(ni, alt));
+function nums(raw, single) {
+  let s = String(raw).replace(/−/g, "-").replace(/[–—]/g, " ")
+    .replace(/\b(blank|part|q)\s*\d+\s*[:.)=]/gi, " ").replace(/\(\s*(i{1,3}|iv|\d)\s*\)/gi, " ")
+    .replace(/\b[a-z]+\d+\b/gi, " ").replace(/(\d),(\d{3})(?!\d)/g, "$1$2").replace(/(\d)-(\d)/g, "$1 $2");
+  if (single) s = s.replace(/(\d),(\d)/g, "$1.$2");
+  s = s.replace(/10\s*\^\s*(-?\d+)/g, "1e$1");
+  return (s.match(/-?\d*\.?\d+(?:e-?\d+)?/g) || []).map(Number);
+}
+function numOk(e, x, tol) {
+  if (tol != null) return Math.abs(x - e) <= tol + 1e-9;
+  return Number.isInteger(e) ? x === e : Math.abs(x - e) <= Math.abs(e) * 0.01 + 1e-12;
+}
+function rels(raw) {
+  return String(raw).split(/[,;\n]|\band\b|\(\d\)/).map(p => {
+    const n = norm(p);
+    if (/ (conc|parallel|neither|independent|unrelated|no relation)/.test(n)) return "c";
+    if (/ b (hb|happens before|before|precedes|causes) a /.test(n)) return "ba";
+    if (/ a (hb|happens before|before|precedes|causes) b /.test(n)) return "ab";
+    return null;
+  }).filter(Boolean);
+}
+function grade(q, input) {
+  const raw = String(input || ""), ni = norm(raw), res = { ok: !!raw.trim() };
+  if (!res.ok) return res;
+  if (q.not && group(ni, q.not)) res.ok = false;
+  if (q.n != null) {
+    const e = [].concat(q.n), got = nums(raw, e.length === 1);
+    res.ok &&= e.length === 1 ? got.some(x => numOk(e[0], x, q.tol)) : got.length === e.length && e.every((v, i) => numOk(v, got[i], q.tol));
+  }
+  if (q.k) res.ok &&= q.k.every(g => group(ni, g));
+  if (q.seq) {
+    const want = q.seq.split(" "), set = new Set(want), al = q.al || {};
+    res.ok &&= ni.trim().split(" ").map(w => al[w] || w).filter(w => set.has(w)).join(" ") === q.seq;
+  }
+  if (q.rel) { const r = rels(raw); res.ok &&= r.length === q.rel.length && r.every((x, i) => x === q.rel[i]); }
+  if (q.pts) {
+    res.hits = q.pts.map(([, g]) => group(ni, g));
+    res.ok &&= res.hits.filter(Boolean).length >= (q.need || q.pts.length);
+  }
+  return res;
+}
+
+/* ───────────── Drawing ───────────── */
+function drawExec(x) {
+  const { n, ev } = execRun(x), cw = 92, rh = 38, maxD = Math.max(...ev.map(e => e.depth));
+  const X = i => 46 + i * cw, Y = d => 30 + d * rh, W = 46 * 2 + (n - 1) * cw, H = Y(maxD) + 26;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="space-time diagram"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>`;
+  for (let i = 0; i < n; i++) s += `<text x="${X(i)}" y="16" text-anchor="middle" font-weight="700" fill="currentColor" font-size="15">${NODES[i]}</text><line x1="${X(i)}" y1="24" x2="${X(i)}" y2="${H - 6}" stroke="currentColor" stroke-opacity=".35" stroke-width="2"/>`;
+  for (const e of ev) if (e.kind === "recv") {
+    const a = e.from, x1 = X(a.node), y1 = Y(a.depth), x2 = X(e.node), y2 = Y(e.depth), len = Math.hypot(x2 - x1, y2 - y1), k = (len - 6) / len;
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    s += `<line x1="${x1}" y1="${y1}" x2="${x1 + (x2 - x1) * k}" y2="${y1 + (y2 - y1) * k}" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah)"/>`;
+    s += `<text x="${mx}" y="${my - 5}" text-anchor="middle" font-size="13" fill="currentColor" font-style="italic" paint-order="stroke" style="stroke:var(--card)" stroke-width="4">${e.m}</text>`;
+  }
+  for (const e of ev) s += `<circle cx="${X(e.node)}" cy="${Y(e.depth)}" r="4.5" fill="currentColor"/>`;
+  return s + `<text x="6" y="${H - 8}" font-size="11" fill="currentColor" fill-opacity=".6">time ↓</text></svg>`;
+}
+function drawOps(ops) {
+  const cl = [...new Set(ops.map(o => o.c))].sort(), end = Math.max(...ops.map(o => o.e)), sx = 560 / end, rh = 46;
+  const W = 640, H = cl.length * rh + 30;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="operation history">`;
+  cl.forEach((c, i) => s += `<text x="8" y="${24 + i * rh + 14}" font-weight="700" font-size="14" fill="currentColor">${c}</text><line x1="40" x2="${W - 8}" y1="${24 + i * rh + 10}" y2="${24 + i * rh + 10}" stroke="currentColor" stroke-opacity=".15"/>`);
+  for (const o of ops) {
+    const y = 24 + cl.indexOf(o.c) * rh, x1 = 44 + o.s * sx, x2 = 44 + o.e * sx;
+    s += `<rect x="${x1}" y="${y + 4}" width="${x2 - x1}" height="12" rx="3" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-opacity=".6"/><text x="${x1}" y="${y + 30}" font-size="11.5" fill="currentColor" class="mono">${o.l}</text>`;
+  }
+  return s + `<text x="${W - 8}" y="${H - 4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">time →</text></svg>`;
+}
+
+/* ───────────── Deck and progress ───────────── */
+// Stable card ids: a hash of source + question text for fixed cards, the generator name for generated ones.
+const hash = str => { let h = 5381; for (const c of str) h = (h * 33 + c.codePointAt(0)) >>> 0; return h.toString(36); };
+const SID = Q.map(q => "s:" + hash(q.s + "|" + q.q));
+const BYID = new Map(SID.map((id, i) => [id, Q[i]]));
+const GT = Object.fromEntries(Object.entries(G).map(([k, g]) => [k, g().t]));
+const ALL_IDS = [...SID, ...Object.keys(G).map(k => "g:" + k)];
+function inGroup(gid, id) {
+  if (gid === "all") return true;
+  if (id.startsWith("g:")) return GT[id.slice(2)] === gid;
+  const q = BYID.get(id);
+  return gid === "mock" ? q.s.startsWith("Mock") : q.t === gid;
+}
+const idsIn = gid => ALL_IDS.filter(id => inGroup(gid, id));
+
+const KEY = "ikt433-quiz-v2";
+function load() {
+  const st = { sel: "all", right: {}, tried: {}, decks: {} };
+  try { Object.assign(st, JSON.parse(localStorage.getItem(KEY))); } catch {}
+  if (!GROUPS.some(g => g.id === st.sel)) st.sel = "all";
+  return st;
+}
+function save(st) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }
+function draw(st) {
+  const pool = idsIn(st.sel), valid = new Set(pool);
+  let deck = (st.decks[st.sel] || []).filter(id => valid.has(id));
+  if (!deck.length) {
+    deck = pool.flatMap(id => id.startsWith("g:") ? [id, id] : [id]);   // generators count twice: more calculation practice
+    for (let i = deck.length - 1; i > 0; i--) { const j = ri(0, i); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  }
+  const id = deck.pop();
+  st.decks[st.sel] = deck;
+  const q = id.startsWith("g:") ? { s: "Generated · new numbers each time", ...G[id.slice(2)]() } : BYID.get(id);
+  return { id, q, left: deck.length };
+}
+function score(st, gid) {
+  const ids = idsIn(gid);
+  return { total: ids.length, right: ids.filter(id => st.right[id]).length, tried: ids.filter(id => st.tried[id] && !st.right[id]).length };
+}
+
+globalThis.QZ = { Q, G, GROUPS, SID, grade, execRun, norm, nums, rels, idsIn, A3X, M19X };
+
+if (typeof document !== "undefined") {
+  const $ = id => document.getElementById(id);
+  const st = load(), { id, q, left } = draw(st);
+  save(st);
+  const pct = (n, t) => (t ? 100 * n / t : 0).toFixed(1) + "%";
+  function renderSide() {
+    $("groups").innerHTML = GROUPS.map(g => {
+      const { total, right, tried } = score(st, g.id);
+      return `<button type="button" class="grp${g.id === st.sel ? " sel" : ""}" data-g="${g.id}"><span class="num">${g.n || ""}</span>` +
+        `<span>${g.name}${g.sub ? `<small>${g.sub}</small>` : ""}</span><span class="sc" title="unique cards answered right / cards">${right}/${total}</span>` +
+        `<span class="bar"><i class="r" style="width:${pct(right, total)}"></i><i class="t" style="width:${pct(tried, total)}"></i></span></button>`;
+    }).join("");
+  }
+  renderSide();
+  document.querySelector(".grp.sel").scrollIntoView({ block: "nearest", inline: "center" });
+  $("groups").addEventListener("click", e => {
+    const b = e.target.closest(".grp");
+    if (b) { st.sel = b.dataset.g; save(st); location.reload(); }
+  });
+  $("reset").addEventListener("click", () => {
+    if ($("reset").dataset.armed) { st.right = {}; st.tried = {}; save(st); renderSide(); delete $("reset").dataset.armed; $("reset").textContent = "Progress cleared"; return; }
+    $("reset").dataset.armed = 1; $("reset").textContent = "Click again to clear all progress";
+  });
+
+  $("topic").textContent = T[q.t] || "";
+  $("src").textContent = q.s;
+  $("q").innerHTML = q.q + (q.pre ? `<pre>${q.pre}</pre>` : "") + (q.x ? drawExec(q.x) : "") + (q.ops ? drawOps(q.ops) : "");
+  const multi = (Array.isArray(q.n) && q.n.length > 1) || (q.k && q.k.length > 1) || (q.seq && q.seq.includes(" ")) || (q.rel && q.rel.length > 1);
+  $("in").placeholder = q.pts ? "Write your answer… (Enter to check, Shift+Enter for a new line)"
+    : multi ? "Separate the answers with commas… (Enter to check)" : "Your answer… (Enter to check)";
+  $("left").textContent = `${left} left in this round of “${GROUPS.find(g => g.id === st.sel).name}”`;
+  let done = false;
+  function check(e) {
+    e && e.preventDefault();
+    if (done) return;
+    done = true;
+    const val = $("in").value, r = grade(q, val);
+    st.tried[id] = 1;
+    if (r.ok) st.right[id] = 1;
+    save(st); renderSide();
+    $("verdict").textContent = !val.trim() ? "Skipped" : r.ok ? "✓ Correct" : "✗ Not quite";
+    $("verdict").className = r.ok ? "ok" : "bad";
+    $("override").hidden = r.ok || !val.trim();
+    $("yours").textContent = val.trim() || "(no answer)";
+    $("ans").innerHTML = q.A;
+    $("ans").style.fontWeight = q.A.length > 160 ? 400 : 600;
+    $("ex").innerHTML = q.ex || "";
+    $("ex").previousElementSibling.hidden = !q.ex;
+    $("pts").innerHTML = q.pts ? q.pts.map(([l], i) => `<li class="${r.hits && r.hits[i] ? "hit" : ""}">${l}</li>`).join("") : "";
+    $("card").classList.add("flipped");
+    $("in").disabled = true; $("check").disabled = true; $("next").disabled = false; $("next").classList.add("primary"); $("check").classList.remove("primary");
+    $("next").focus();
+  }
+  $("override").addEventListener("click", () => {
+    st.right[id] = 1; save(st); renderSide();
+    $("verdict").textContent = "✓ Counted as correct"; $("verdict").className = "ok"; $("override").hidden = true; $("next").focus();
+  });
+  $("f").addEventListener("submit", check);
+  $("in").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) check(e); });
+  $("next").addEventListener("click", () => location.reload());
+  document.addEventListener("keydown", e => { if (done && (e.key === "Enter" || e.key === "n") && e.target === document.body) location.reload(); });
+}
+</script>
+</body>
+</html>
