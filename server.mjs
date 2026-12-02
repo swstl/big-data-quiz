@@ -1,5 +1,6 @@
 // Serves the quiz page, with a random question in its Discord/OpenGraph link preview,
-// and a Discord app: /quiz posts a question, "Answer" opens a text box, the reply says right or wrong.
+// and a Discord app: /quiz posts a question, "Answer" opens a text box, every answer is listed on the message
+// (behind spoilers), and "Show answer" privately shows the answer to people who have answered.
 // Diagrams are sent to Discord as PNG (rendered with resvg). Env: PORT (3000), DISCORD_PUBLIC_KEY (enables /interactions),
 // DISCORD_APP_ID + DISCORD_TOKEN (registers the /quiz command at start-up).
 import http from "node:http";
@@ -50,48 +51,84 @@ export function png(q) {
 }
 const imgSize = q => { const [, w, h] = svgOf(q).match(/width="([\d.]+)" height="([\d.]+)"/); return [Math.round((+w + 2 * PAD) * ZOOM), Math.round((+h + 2 * PAD) * ZOOM)]; };
 
+/* ── look ── */
+const COLOR = { i: 0x3b82f6, m: 0x14b8a6, c: 0xf59e0b, b: 0x8b5cf6, r: 0x10b981, l: 0xec4899, k: 0x6366f1, e: 0x06b6d4, f: 0xf97316 };
+const header = q => `-# IKT433 quiz  ·  ${NAME[q.t]}  ·  ${q.s}`;
+// Short one-line questions read as a heading, longer ones as plain text.
+const body = q => { const t = question(q); return t.length <= 160 && !t.includes("\n") ? "### " + t : t; };
+const hint = q => q.pts ? "A few sentences; the key points are checked" : isMulti(q) ? "Separate the answers with commas" : "Short answer";
+const siteUrl = (base, cid) => `${base}/?q=${encodeURIComponent(cid)}`;
+
 /* ── link preview ── */
 export function page(base) {
-  const { cid, q } = pick(), link = `${base}/?q=${encodeURIComponent(cid)}`;
+  const { cid, q } = pick(), link = siteUrl(base, cid);
   const img = svgOf(q) && imgUrl(base, cid), [w, h] = img ? imgSize(q) : [];
-  const embed = { type: 17, accent_color: 0x2d5bd7, components: [
-    { type: 10, content: cutBytes(`**${NAME[q.t]}** · ${q.s}\n\n${question(q)}`, 2000) },
+  const embed = { type: 17, accent_color: COLOR[q.t], components: [
+    { type: 10, content: cutBytes(`${header(q)}\n${body(q)}`, 2000) },
     ...(img ? [{ type: 12, items: [{ media: { url: img } }] }] : []),
+    { type: 14 },
     { type: 1, components: [{ type: 2, style: 5, label: "Answer it", url: link }] }] };
   return HTML.replace("</head>", `<meta property="og:site_name" content="IKT433 quiz">
 <meta property="og:title" content="${esc(cutBytes(NAME[q.t], 70))}">
 <meta property="og:description" content="${esc(cutBytes(question(q, true), 340))}">
 <meta property="og:url" content="${esc(link)}">
-<meta name="theme-color" content="#2d5bd7">${img ? `
+<meta name="theme-color" content="#${COLOR[q.t].toString(16).padStart(6, "0")}">${img ? `
 <meta property="og:image" content="${esc(img)}"><meta property="og:image:width" content="${w}"><meta property="og:image:height" content="${h}">
 <meta name="twitter:card" content="summary_large_image">` : ""}
 <script id="discord:component-embed" type="application/json">${JSON.stringify(embed).replace(/</g, "\\u003c")}</script>
 </head>`);
 }
 
-/* ── Discord interactions ── */
-// custom_id: "<action>|<chapter>|<card id>"; a = open answer box, m = answer submitted, n = next question
-function ask(gid, base) {
-  const { cid, q } = pick(gid);
-  return { embeds: [{ title: cut(`${NAME[q.t]} · ${q.s}`, 256), description: cut(question(q), 4000), color: 0x2d5bd7,
-      ...(svgOf(q) ? { image: { url: imgUrl(base, cid) } } : {}) }],
-    components: [{ type: 1, components: [
-      { type: 2, style: 1, label: "Answer", custom_id: `a|${gid}|${cid}` },
-      { type: 2, style: 5, label: "Open on the site", url: `${base}/?q=${encodeURIComponent(cid)}` }] }] };
+/* ── Discord: one public message per question, and everyone's answers are listed on it ── */
+// custom_id "<action>|<chapter>|<card id>": a = open answer box, m = answer sent, s = show answer, n = next question.
+// The answers are stored in the message itself (text display id 50), one line each:
+//   [Name](https://discord.com/users/<id>) ||✓ answer||
+const ANS_ID = 50, V2 = 1 << 15, EPHEMERAL = 1 << 6, NO_PINGS = { parse: [] };
+const LINE = /^\[([^\]]*)\]\(https:\/\/discord\.com\/users\/(\d+)\) \|\|([✓✗]) (.*)\|\|$/;
+const clean = s => String(s).replace(/\s+/g, " ").replace(/\|/g, "¦").trim();
+const escMd = s => s.replace(/[\\*_~`[\]<]/g, "\\$&");
+const unescMd = s => s.replace(/\\([\\*_~`[\]<])/g, "$1");
+const userOf = it => it.member?.user || it.user || {};
+const nameOf = it => clean(it.member?.nick || userOf(it).global_name || userOf(it).username || "").replace(/[[\]()\\*_~`]/g, "") || "someone";
+const findText = (cs, id) => { for (const c of cs || []) { const v = c.id === id ? c.content : findText(c.components, id); if (v != null) return v; } };
+const textLength = cs => (cs || []).reduce((n, c) => n + (c.content?.length || 0) + textLength(c.components), 0);
+const maxLen = q => q.pts ? 500 : 200;
+
+export const answersOf = msg => (findText(msg?.components, ANS_ID) || "").split("\n").map(l => l.match(LINE)).filter(Boolean)
+  .map(([, name, id, mark, text]) => ({ name, id, ok: mark === "✓", text: unescMd(text) }));
+
+function message(gid, cid, q, answers, base) {
+  const btn = (act, label, emoji, style = 2) => ({ type: 2, style, label, emoji: { name: emoji }, custom_id: `${act}|${gid}|${act === "n" ? "" : cid}` });
+  const list = answers.map(a => `[${a.name}](https://discord.com/users/${a.id}) ||${a.ok ? "✓" : "✗"} ${escMd(a.text)}||`).join("\n");
+  return { flags: V2, allowed_mentions: NO_PINGS, components: [{ type: 17, accent_color: COLOR[q.t], components: [
+    { type: 10, content: `${header(q)}\n${body(q)}` },
+    ...(svgOf(q) ? [{ type: 12, items: [{ media: { url: imgUrl(base, cid) }, description: "Diagram for the question" }] }] : []),
+    { type: 10, content: `-# ✏️ ${hint(q)}` },
+    { type: 14, spacing: 2 },
+    { type: 10, id: ANS_ID, content: answers.length
+      ? `**Answers · ${answers.length}**\n${list}\n-# The answers are hidden behind spoilers. Answer first, then press Show answer.`
+      : "**Answers**\n-# No answers yet. Press Answer to be the first." },
+    { type: 1, components: [btn("a", "Answer", "✏️", 1), btn("s", "Show answer", "👀"), btn("n", "Next question", "➡️"),
+      { type: 2, style: 5, label: "Site", url: siteUrl(base, cid) }] }] }] };
 }
-const modal = (gid, cid, q) => ({ custom_id: `m|${gid}|${cid}`, title: cut(`IKT433 · ${q.s}`, 45), components: [
-  { type: 10, content: cut(question(q) + (svgOf(q) ? "\n\n*The diagram is in the message above.*" : ""), 3800) },
-  { type: 18, label: "Your answer", description: q.pts ? "A few sentences; the key points are checked" : isMulti(q) ? "Separate the answers with commas" : "Short answer",
-    component: { type: 4, custom_id: "answer", style: 2, required: true, max_length: 2000 } }] });
+const ask = (gid, base) => { const { cid, q } = pick(gid); return message(gid, cid, q, [], base); };
+const modal = (gid, cid, q, prev) => ({ custom_id: `m|${gid}|${cid}`, title: cut(`Your answer · ${q.s}`, 45), components: [
+  { type: 10, content: cut(question(q) + (svgOf(q) ? "\n\n-# The diagram is in the message behind this box." : ""), 3800) },
+  { type: 18, label: "Your answer", description: hint(q),
+    component: { type: 4, custom_id: "answer", style: q.pts ? 2 : 1, required: true, max_length: maxLen(q), ...(prev ? { value: cut(prev, maxLen(q)) } : {}) } }] });
 const value = cs => { for (const c of cs || []) { const v = c.custom_id === "answer" ? c.value : value(c.components || (c.component && [c.component])); if (v != null) return v; } };
-function result(gid, q, val) {
-  const r = grade(q, val), field = (name, v) => ({ name, value: cut(v || "-", 1024) });
-  return { flags: 64, embeds: [{ title: r.ok ? "✓ Correct" : "✗ Not quite", color: r.ok ? 0x1f7a4d : 0xb3261e, fields: [
-      field("Your answer", val), field("Answer", md(q.A)),
-      ...(q.pts ? [field("Key points", q.pts.map(([l], i) => (r.hits[i] ? "✓ " : "✗ ") + md(l)).join("\n"))] : []),
-      ...(q.ex ? [field("Why", md(q.ex))] : [])] }],
-    components: [{ type: 1, components: [{ type: 2, style: 2, label: "Next question", custom_id: `n|${gid}|` }] }] };
+// Only the person who pressed "Show answer" sees this.
+function reveal(q, a) {
+  const r = grade(q, a.text), parts = [
+    `## ${r.ok ? "✓ You got it right" : "✗ Not quite"}`,
+    `-# Your answer\n> ${escMd(a.text)}`,
+    `**Answer**\n${md(q.A)}`,
+    ...(q.pts ? [`**Key points**\n${q.pts.map(([l], i) => (r.hits[i] ? "✓ " : "✗ ") + md(l)).join("\n")}`] : []),
+    ...(q.ex ? [`**Why**\n${md(q.ex)}`] : [])];
+  return { flags: V2 | EPHEMERAL, allowed_mentions: NO_PINGS, components: [{ type: 17, accent_color: r.ok ? 0x22c55e : 0xef4444,
+    components: [{ type: 10, content: cut(parts.join("\n\n"), 3900) }] }] };
 }
+const note = content => ({ type: 4, data: { flags: EPHEMERAL, allowed_mentions: NO_PINGS, content } });
 
 const hexKey = hex => createPublicKey({ format: "jwk", key: { kty: "OKP", crv: "Ed25519", x: Buffer.from(hex, "hex").toString("base64url") } });
 const KEY = process.env.DISCORD_PUBLIC_KEY ? hexKey(process.env.DISCORD_PUBLIC_KEY) : null;
@@ -107,9 +144,19 @@ export function interact(raw, headers, base, key = KEY) {
   if (it.type === 2) return [200, { type: 4, data: ask(d.options?.find(o => o.name === "chapter")?.value || "all", base) }];
   const [act, gid = "all", cid = ""] = String(d.custom_id).split("|"), q = card(cid);
   if (it.type === 3 && act === "n") return [200, { type: 4, data: ask(gid, base) }];
-  if (it.type === 3 && act === "a" && q) return [200, { type: 9, data: modal(gid, cid, q) }];
-  if (it.type === 5 && act === "m" && q) return [200, { type: 4, data: result(gid, q, String(value(d.components) || "")) }];
-  return [200, { type: 4, data: { flags: 64, content: "That question is gone (the quiz was updated). Run /quiz again." } }];
+  if (!q) return [200, note("That question is gone (the quiz was updated). Run /quiz again.")];
+  const answers = answersOf(it.message), me = String(userOf(it).id), mine = answers.find(a => a.id === me);
+  if (it.type === 3 && act === "a") return [200, { type: 9, data: modal(gid, cid, q, mine?.text) }];
+  if (it.type === 3 && act === "s") return [200, mine ? { type: 4, data: reveal(q, mine) } : note("Answer first, then you can see the answer. Anything counts, even “no idea”.")];
+  if (it.type === 5 && act === "m") {
+    const text = cut(clean(value(d.components) || ""), maxLen(q));
+    if (!text) return [200, note("The answer was empty.")];
+    const entry = { id: me, name: nameOf(it), ok: grade(q, text).ok, text };
+    const msg = message(gid, cid, q, mine ? answers.map(a => a.id === me ? entry : a) : [...answers, entry], base);
+    if (textLength(msg.components) > 4000) return [200, note("No room for more answers on this question. Press Next question.")];
+    return [200, { type: 7, data: msg }];   // ponytail: two answers in the same instant can overwrite each other; fine for a few friends
+  }
+  return [200, note("Unknown button.")];
 }
 
 export const COMMAND = { name: "quiz", type: 1, description: "Random IKT433 exam practice question",

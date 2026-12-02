@@ -3,7 +3,7 @@
 // every generator must produce self-consistent questions; clock maths must match the teacher's tables.
 import assert from "node:assert";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { QZ, md, page, pick, interact, png } from "./server.mjs";
+import { QZ, md, page, pick, interact, png, answersOf } from "./server.mjs";
 const { Q, G, GROUPS, SID, grade, execRun, idsIn, card, newCid, A3X, M19X } = QZ;
 const GRADERS = ["n", "k", "seq", "rel", "pts"];
 let bad = 0;
@@ -112,22 +112,51 @@ const call = (body, good = true) => {
 assert.deepEqual(call({ type: 1 }), [200, { type: 1 }]);
 assert.equal(call({ type: 1 }, false)[0], 401);
 assert.equal(interact(Buffer.from("{}"), {}, "", null)[0], 404);
+// a few friends answering the same question
+const as = (body, id = "1", name = "Ann") => call({ ...body, member: { nick: null, user: { id, username: name.toLowerCase(), global_name: name } } });
+const walk = (m, pick) => { const out = []; const go = cs => (cs || []).forEach(c => { if (pick(c)) out.push(c); go(c.components); }); go(m.components); return out; };
+const textLen = m => walk(m, c => c.content).reduce((n, c) => n + c.content.length, 0);
+const buttonsOf = m => walk(m, c => c.type === 2);
 let plainWrong = 0;
-for (let i = 0; i < 300; i++) {
+for (let i = 0; i < 200; i++) {
   const gid = GROUPS[i % GROUPS.length].id;
-  const [, msg] = call({ type: 2, data: { name: "quiz", options: gid === "all" ? [] : [{ name: "chapter", value: gid }] } });
-  const e = msg.data.embeds[0], ans = msg.data.components[0].components[0];
-  if (msg.type !== 4 || e.title.length > 256 || e.description.length > 4096 || ans.custom_id.length > 100) { fail("question message over the limits"); break; }
-  const [, mod] = call({ type: 3, data: { custom_id: ans.custom_id } });
+  const [, r] = as({ type: 2, data: { name: "quiz", options: gid === "all" ? [] : [{ name: "chapter", value: gid }] } });
+  let msg = r.data;
+  if (r.type !== 4 || msg.flags !== 32768 || textLen(msg) > 4000 || walk(msg, () => true).length > 40 || buttonsOf(msg).some(b => b.custom_id?.length > 100)) { fail("question message over the limits"); break; }
+  const [ans, show, next] = buttonsOf(msg), cid = ans.custom_id.split("|")[2], q = card(cid), typed = md(q.A, true);
+  const [, mod] = as({ type: 3, data: { custom_id: ans.custom_id }, message: msg });
   if (mod.type !== 9 || mod.data.title.length > 45 || mod.data.components[0].content.length > 4000) { fail("modal over the limits"); break; }
-  const cid = ans.custom_id.split("|")[2], q = card(cid), typed = md(q.A, true);
-  const submit = v => call({ type: 5, data: { custom_id: mod.data.custom_id, components: [{ type: 10, id: 1 }, { type: 18, id: 2, component: { type: 4, custom_id: "answer", value: v } }] } })[1];
-  const right = submit(typed), wrong = submit("banana");
-  if (right.data.embeds[0].title !== "✓ Correct") plainWrong++, plainWrong < 4 && fail(`Discord: plain-text answer rejected for ${q.s}: ${typed}`);
-  if (wrong.data.embeds[0].title !== "✗ Not quite" || !(wrong.data.flags & 64)) { fail("Discord: wrong answer not marked wrong"); break; }
-  if (right.data.embeds[0].fields.some(f => !f.value || f.value.length > 1024)) { fail("result field over the limits"); break; }
-  const nx = call({ type: 3, data: { custom_id: right.data.components[0].components[0].custom_id } })[1];
-  if (nx.type !== 4 || !nx.data.embeds) { fail("next question failed"); break; }
+  const box = mod.data.components[1].component;
+  const submit = (v, id, name) => as({ type: 5, data: { custom_id: mod.data.custom_id, components: [{ type: 10, id: 1 }, { type: 18, id: 2, component: { type: 4, custom_id: "answer", value: v } }] }, message: msg }, id, name)[1];
+  let u = submit(typed, "1", "Ann");
+  if (u.type !== 7 || u.data.flags !== 32768) { fail("answer did not update the question message"); break; }
+  msg = u.data;
+  msg = submit("banana", "2", "Bob [x](y)").data;
+  const list = answersOf(msg);
+  if (list.length !== 2 || list[0].name !== "Ann" || list[1].ok || list[1].name !== "Bob xy") { fail(`answer list wrong: ${JSON.stringify(list)}`); break; }
+  const fits = typed.length <= box.max_length;
+  if (fits && !list[0].ok) plainWrong++, plainWrong < 4 && fail(`Discord: plain-text answer rejected for ${q.s}: ${typed}`);
+  const shown = as({ type: 3, data: { custom_id: show.custom_id }, message: msg }, "1", "Ann")[1];
+  if (shown.type !== 4 || shown.data.flags !== (32768 | 64) || textLen(shown.data) > 4000) { fail("show answer is not a private V2 message"); break; }
+  if (fits && !shown.data.components[0].components[0].content.startsWith("## ✓")) { fail(`show answer disagrees with the list for ${q.s}`); break; }
+  if (as({ type: 3, data: { custom_id: show.custom_id }, message: msg }, "3", "Cid")[1].data.flags !== 64) { fail("show answer worked without answering"); break; }
+  const again = as({ type: 3, data: { custom_id: ans.custom_id }, message: msg }, "2", "Bob")[1];
+  if (again.data.components[1].component.value !== "banana") { fail("answer box not pre-filled with the earlier answer"); break; }
+  msg = submit("x || y\n z *b* [l](http://e) <@9> \\", "2", "Bob").data;
+  const bob = answersOf(msg)[1];
+  if (answersOf(msg).length !== 2 || bob.text !== "x ¦¦ y z *b* [l](http://e) <@9> \\") { fail(`re-answer not stored as typed: ${JSON.stringify(bob)}`); break; }
+  const nx = as({ type: 3, data: { custom_id: next.custom_id }, message: msg })[1];
+  if (nx.type !== 4 || nx.data.flags !== 32768) { fail("next question failed"); break; }
+}
+{ // the message fills up: then it says so instead of breaking Discord's 4000-character limit
+  const [, r] = as({ type: 2, data: { name: "quiz", options: [{ name: "chapter", value: "f" }] } });
+  let msg = r.data, full = false;
+  const [ans] = buttonsOf(msg), q = card(ans.custom_id.split("|")[2]);
+  for (let u = 0; u < 60 && !full; u++) {
+    const res = as({ type: 5, data: { custom_id: "m" + ans.custom_id.slice(1), components: [{ type: 18, component: { custom_id: "answer", value: "w".repeat(q.pts ? 500 : 200) } }] }, message: msg }, String(100 + u), "User" + u)[1];
+    if (res.type === 7) { msg = res.data; if (textLen(msg) > 4000) fail("message over 4000 characters"); } else full = res.data.flags === 64;
+  }
+  if (!full) fail("full question never reported");
 }
 if (call({ type: 3, data: { custom_id: "a|all|s:gone" } })[1].data.flags !== 64) fail("stale card not handled");
 

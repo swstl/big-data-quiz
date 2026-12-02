@@ -11,7 +11,7 @@ Flip-card practice quiz for IKT433 Distributed and Big Data Systems.
 The quiz is all in `index.html` and works as a plain static page. `server.mjs` serves it (Node) and adds:
 
 - **Link previews**: pasting the link in Discord (or anywhere that reads Open Graph tags) shows a random question with an "Answer it" button. Diagrams are rendered to PNG (`/img/<card id>.png`, using resvg) because Discord cannot show SVG. Discord caches a preview for about 30 minutes per URL, so add something like `?2` to get a new question sooner.
-- **Discord app**: `/quiz [chapter]` posts a question. "Answer" opens a text box, and the reply (only visible to you) says right or wrong, with the answer and why.
+- **Discord app**: `/quiz [chapter]` posts a question for everyone in the chat. "Answer" opens a text box, and every answer is listed on the question with the person's name, hidden behind a spoiler with ✓ or ✗. "Show answer" shows the correct answer and why, only to the person who pressed it and only once they have answered.
 
 ## Check
 
