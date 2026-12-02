@@ -11,7 +11,7 @@ Flip-card practice quiz for IKT433 Distributed and Big Data Systems.
 The quiz is all in `index.html` and works as a plain static page. `server.mjs` serves it (Node) and adds:
 
 - **Link previews**: pasting the link in Discord (or anywhere that reads Open Graph tags) shows a random question with an "Answer it" button. Diagrams are rendered to PNG (`/img/<card id>.png`, using resvg) because Discord cannot show SVG. Discord caches a preview for about 30 minutes per URL, so add something like `?2` to get a new question sooner.
-- **Discord app**: `/quiz [chapter]` posts a question for everyone in the chat. "Answer" opens a text box, and every answer is listed on the question with the person's name, hidden behind a spoiler with ✓ or ✗. "Show answer" shows the correct answer and why, only to the person who pressed it and only once they have answered.
+- **Discord Activity**: `/quiz` (or the app launcher) opens the quiz inside Discord. Everyone plays at their own pace; a bar at the top shows everyone in the activity with their score, and a ✓ or ✗ pops up on a player's avatar for a few seconds after each answer. Scores live in the server's memory per activity instance.
 
 ## Check
 
@@ -30,9 +30,14 @@ docker compose up --build    # or: npm install && node server.mjs   (port 3000)
 ## Discord app setup
 
 1. Create an application at https://discord.com/developers/applications.
-2. Set these environment variables for the server and restart it:
-   - `DISCORD_PUBLIC_KEY`: General Information, Public Key.
+2. Activities > Settings: enable Activities. Activities > URL Mappings: prefix `/`, target your domain (no `https://`).
+3. OAuth2: add the redirect `https://127.0.0.1` (a placeholder; the SDK handles the login) and reset/copy the client secret.
+4. Installation: tick User Install and Guild Install (scope `applications.commands`).
+5. Set these environment variables for the server and restart it:
    - `DISCORD_APP_ID`: General Information, Application ID.
-   - `DISCORD_TOKEN`: Bot, Reset Token. Only used to register `/quiz` at start-up.
-3. General Information, Interactions Endpoint URL: `https://<your domain>/interactions`, then save.
-4. Installation: tick User Install and Guild Install (scope `applications.commands`) and open the install link.
+   - `DISCORD_PUBLIC_KEY`: General Information, Public Key.
+   - `DISCORD_TOKEN`: Bot, Reset Token. Only used to register `/quiz` and the launch command at start-up.
+   - `DISCORD_CLIENT_SECRET`: OAuth2, Client Secret.
+6. General Information, Interactions Endpoint URL: `https://<your domain>/interactions`.
+
+`npm run build` bundles the Embedded App SDK into `sdk.js` (the Docker build does this).

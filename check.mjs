@@ -3,7 +3,7 @@
 // every generator must produce self-consistent questions; clock maths must match the teacher's tables.
 import assert from "node:assert";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { QZ, md, page, pick, interact, png, answersOf } from "./server.mjs";
+import { QZ, md, page, pick, interact, png, login, roomState, answer } from "./server.mjs";
 const { Q, G, GROUPS, SID, grade, execRun, idsIn, card, newCid, A3X, M19X } = QZ;
 const GRADERS = ["n", "k", "seq", "rel", "pts"];
 let bad = 0;
@@ -107,58 +107,38 @@ const { publicKey, privateKey } = generateKeyPairSync("ed25519");
 const call = (body, good = true) => {
   const raw = Buffer.from(JSON.stringify(body)), ts = "1700000000";
   const sig = sign(null, Buffer.concat([Buffer.from(ts), good ? raw : Buffer.from("x")]), privateKey).toString("hex");
-  return interact(raw, { "x-signature-timestamp": ts, "x-signature-ed25519": sig }, "https://example.test", publicKey);
+  return interact(raw, { "x-signature-timestamp": ts, "x-signature-ed25519": sig }, publicKey);
 };
 assert.deepEqual(call({ type: 1 }), [200, { type: 1 }]);
 assert.equal(call({ type: 1 }, false)[0], 401);
-assert.equal(interact(Buffer.from("{}"), {}, "", null)[0], 404);
-// a few friends answering the same question
-const as = (body, id = "1", name = "Ann") => call({ ...body, member: { nick: null, user: { id, username: name.toLowerCase(), global_name: name } } });
-const walk = (m, pick) => { const out = []; const go = cs => (cs || []).forEach(c => { if (pick(c)) out.push(c); go(c.components); }); go(m.components); return out; };
-const textLen = m => walk(m, c => c.content).reduce((n, c) => n + c.content.length, 0);
-const buttonsOf = m => walk(m, c => c.type === 2);
-let plainWrong = 0;
-for (let i = 0; i < 200; i++) {
-  const gid = GROUPS[i % GROUPS.length].id;
-  const [, r] = as({ type: 2, data: { name: "quiz", options: gid === "all" ? [] : [{ name: "chapter", value: gid }] } });
-  let msg = r.data;
-  if (r.type !== 4 || msg.flags !== 32768 || textLen(msg) > 4000 || walk(msg, () => true).length > 40 || buttonsOf(msg).some(b => b.custom_id?.length > 100)) { fail("question message over the limits"); break; }
-  const [ans, show, next] = buttonsOf(msg), cid = ans.custom_id.split("|")[2], q = card(cid), typed = md(q.A, true);
-  const [, mod] = as({ type: 3, data: { custom_id: ans.custom_id }, message: msg });
-  if (mod.type !== 9 || mod.data.title.length > 45 || mod.data.components[0].content.length > 4000) { fail("modal over the limits"); break; }
-  const box = mod.data.components[1].component;
-  const submit = (v, id, name) => as({ type: 5, data: { custom_id: mod.data.custom_id, components: [{ type: 10, id: 1 }, { type: 18, id: 2, component: { type: 4, custom_id: "answer", value: v } }] }, message: msg }, id, name)[1];
-  let u = submit(typed, "1", "Ann");
-  if (u.type !== 7 || u.data.flags !== 32768) { fail("answer did not update the question message"); break; }
-  msg = u.data;
-  msg = submit("banana", "2", "Bob [x](y)").data;
-  const list = answersOf(msg);
-  if (list.length !== 2 || list[0].name !== "Ann" || list[1].ok || list[1].name !== "Bob xy") { fail(`answer list wrong: ${JSON.stringify(list)}`); break; }
-  const fits = typed.length <= box.max_length;
-  if (fits && !list[0].ok) plainWrong++, plainWrong < 4 && fail(`Discord: plain-text answer rejected for ${q.s}: ${typed}`);
-  const shown = as({ type: 3, data: { custom_id: show.custom_id }, message: msg }, "1", "Ann")[1];
-  if (shown.type !== 4 || shown.data.flags !== (32768 | 64) || textLen(shown.data) > 4000) { fail("show answer is not a private V2 message"); break; }
-  if (fits && !shown.data.components[0].components[0].content.startsWith("## ✓")) { fail(`show answer disagrees with the list for ${q.s}`); break; }
-  if (as({ type: 3, data: { custom_id: show.custom_id }, message: msg }, "3", "Cid")[1].data.flags !== 64) { fail("show answer worked without answering"); break; }
-  const again = as({ type: 3, data: { custom_id: ans.custom_id }, message: msg }, "2", "Bob")[1];
-  if (again.data.components[1].component.value !== "banana") { fail("answer box not pre-filled with the earlier answer"); break; }
-  msg = submit("x || y\n z *b* [l](http://e) <@9> \\", "2", "Bob").data;
-  const bob = answersOf(msg)[1];
-  if (answersOf(msg).length !== 2 || bob.text !== "x ¦¦ y z *b* [l](http://e) <@9> \\") { fail(`re-answer not stored as typed: ${JSON.stringify(bob)}`); break; }
-  const nx = as({ type: 3, data: { custom_id: next.custom_id }, message: msg })[1];
-  if (nx.type !== 4 || nx.data.flags !== 32768) { fail("next question failed"); break; }
-}
-{ // the message fills up: then it says so instead of breaking Discord's 4000-character limit
-  const [, r] = as({ type: 2, data: { name: "quiz", options: [{ name: "chapter", value: "f" }] } });
-  let msg = r.data, full = false;
-  const [ans] = buttonsOf(msg), q = card(ans.custom_id.split("|")[2]);
-  for (let u = 0; u < 60 && !full; u++) {
-    const res = as({ type: 5, data: { custom_id: "m" + ans.custom_id.slice(1), components: [{ type: 18, component: { custom_id: "answer", value: "w".repeat(q.pts ? 500 : 200) } }] }, message: msg }, String(100 + u), "User" + u)[1];
-    if (res.type === 7) { msg = res.data; if (textLen(msg) > 4000) fail("message over 4000 characters"); } else full = res.data.flags === 64;
-  }
-  if (!full) fail("full question never reported");
-}
-if (call({ type: 3, data: { custom_id: "a|all|s:gone" } })[1].data.flags !== 64) fail("stale card not handled");
+assert.equal(interact(Buffer.from("{}"), {}, null)[0], 404);
+// /quiz opens the Activity; buttons on old quiz messages get a short private note
+assert.deepEqual(call({ type: 2, data: { name: "quiz" } }), [200, { type: 12 }]);
+if (call({ type: 3, data: { custom_id: "a|all|s:x" } })[1].data.flags !== 64) fail("old buttons not handled");
+
+// Activity: login through a fake Discord, then two players in one activity see each other's ✓/✗ for a few seconds
+process.env.DISCORD_APP_ID = "123"; process.env.DISCORD_CLIENT_SECRET = "secret";
+const fakeDiscord = user => async (url, opts) => ({ json: async () => url.endsWith("/oauth2/token")
+  ? (String(opts.body).includes("code=good") && String(opts.body).includes("client_secret=secret") ? { access_token: "tok-" + user.id } : { error: "invalid_grant" })
+  : user });
+const ann = await login("good", fakeDiscord({ id: "11", global_name: "Ann", avatar: "a1b2" }));
+const bob = await login("good", fakeDiscord({ id: "22", username: "bob", avatar: "<script>" }));
+assert.equal(ann.access_token, "tok-11");
+await login("bad", fakeDiscord({ id: "33" })).then(() => fail("bad login code accepted"), () => {});
+if (!page("https://example.test").includes('<meta name="discord-client-id" content="123">')) fail("page has no Discord client id");
+const t0 = 1e12;
+roomState("room1", ann.sid, t0); roomState("room1", bob.sid, t0);
+if (!answer("room1", ann.sid, true, t0 + 100) || answer("room1", "nobody", true, t0)) fail("answer() accepts the wrong players");
+answer("room1", bob.sid, false, t0 + 200);
+let view = roomState("room1", bob.sid, t0 + 1000);
+const a1 = view.find(p => p.id === "11"), b1 = view.find(p => p.id === "22");
+if (view.length !== 2 || !a1.mark?.ok || b1.mark?.ok !== false || a1.right !== 1 || b1.answered !== 1 || !b1.me || a1.me) fail(`room view wrong: ${JSON.stringify(view)}`);
+if (b1.avatar !== null || b1.name !== "bob" || a1.avatar !== "a1b2") fail("player name/avatar not cleaned");
+view = roomState("room1", bob.sid, t0 + 5000);
+if (view.some(p => p.mark)) fail("✓/✗ did not disappear after a few seconds");
+view = roomState("room1", bob.sid, t0 + 30000);
+if (view.length !== 1) fail("a player who left is still shown");
+if (roomState("room2", "nobody") || roomState("x".repeat(101), bob.sid)) fail("room accepts bad input");
 
 if (bad) { console.error(`${bad} problem(s)`); process.exit(1); }
 console.log(`ok: ${Q.length} fixed questions, ${Object.keys(G).length} generators; cards per group ${sizes.join(" ")}`);

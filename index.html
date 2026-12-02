@@ -75,6 +75,21 @@
   button { white-space:nowrap; font:inherit; font-weight:600; padding:10px 20px; border-radius:14px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
   button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
   button:disabled { opacity:.45; cursor:default; }
+  /* Discord Activity: light card, everyone playing in a bar on top, ✓/✗ pops on their avatar for a few seconds */
+  html.game { --bg:#eef0f5; --card:#ffffff; --ink:#1d1c1a; --mute:#6b6f7a; --line:#dcdfe6; --ok:#1f7a4d; --bad:#c62f26; --acc:#5865f2;
+    --shadow:rgba(30,35,60,.18); color-scheme:light; }
+  html.game .card { aspect-ratio:auto; min-height:min(46vh, 460px); }   /* Discord's activity window can be short */
+  #players { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start; min-height:70px; color:var(--mute); font-size:13px; }
+  .pl { display:flex; flex-direction:column; align-items:center; width:60px; gap:1px; }
+  .pl .av { position:relative; width:44px; height:44px; margin-bottom:4px; border-radius:50%; background:var(--acc); color:#fff; display:grid; place-items:center;
+    font-weight:700; box-shadow:0 0 0 3px var(--bg), 0 4px 12px var(--shadow); }
+  .pl.me .av { box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--acc), 0 4px 12px var(--shadow); }
+  .pl img { width:100%; height:100%; border-radius:50%; object-fit:cover; }
+  .pl .mark { position:absolute; right:-7px; bottom:-7px; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; color:#fff;
+    font-size:13px; border:2px solid var(--bg); opacity:0; transform:scale(.3); transition:opacity .5s, transform .3s cubic-bezier(.3,1.7,.5,1); }
+  .pl .mark.ok { background:var(--ok); } .pl .mark.bad { background:var(--bad); }
+  .pl .mark.show { opacity:1; transform:scale(1); }
+  .pl small { max-width:60px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.3; } .pl .nm { color:var(--ink); }
   @media (prefers-reduced-motion: reduce) { .card, .scene, .scene::after { transition:none; } }
   @media (max-width: 520px) { .face { padding:26px 24px; border-radius:24px; } .card { aspect-ratio:auto; min-height:300px; } }
 </style>
@@ -89,6 +104,7 @@
   <button type="button" id="reset">Reset progress</button>
 </aside>
 <main>
+  <div id="players" hidden></div>
   <div class="meta"><span id="topic"></span><span id="src"></span></div>
   <div class="scene">
     <div class="card" id="card">
@@ -1149,10 +1165,9 @@ globalThis.QZ = { Q, G, GROUPS, SID, grade, execRun, norm, nums, rels, idsIn, ca
 
 if (typeof document !== "undefined") {
   const $ = id => document.getElementById(id);
-  const st = load(), linked = new URLSearchParams(location.search).get("q"), lq = linked && card(linked);
-  const { id, q, left } = lq ? { id: progressId(linked), q: lq, left: null } : draw(st);
-  save(st);
-  const next = () => location.assign(location.pathname);   // drops ?q=, so the next card comes from the deck
+  const escHtml = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const st = load(), params = new URLSearchParams(location.search);
+  let cur, done, counted;   // cur = { id, q, left }: the card on screen
   const pct = (n, t) => (t ? 100 * n / t : 0).toFixed(1) + "%";
   function renderSide() {
     $("groups").innerHTML = GROUPS.map(g => {
@@ -1162,9 +1177,7 @@ if (typeof document !== "undefined") {
         `<span class="bar"><i class="r" style="width:${pct(right, total)}"></i><i class="t" style="width:${pct(tried, total)}"></i></span></button>`;
     }).join("");
   }
-  renderSide();
   // "I was right, count it" can be undone: on the card (button toggles) or later from the sidebar (newest first)
-  let counted = false;
   function showUndo() {
     const n = st.manual.length;
     $("undo").hidden = !n;
@@ -1173,7 +1186,7 @@ if (typeof document !== "undefined") {
   function uncount(i) {
     const [m] = st.manual.splice(i, 1);
     if (m.prev) st.right[m.id] = 1; else delete st.right[m.id];
-    if (m.id === id && counted) setCounted(false);
+    if (m.id === cur.id && counted) setCounted(false);
     save(st); renderSide(); showUndo();
   }
   function setCounted(on) {
@@ -1182,36 +1195,40 @@ if (typeof document !== "undefined") {
     $("verdict").className = on ? "ok" : "bad";
     $("override").textContent = on ? "Undo, it was wrong" : "I was right, count it";
   }
-  showUndo();
-  $("undo").addEventListener("click", () => uncount(st.manual.length - 1));
-  document.querySelector(".grp.sel").scrollIntoView({ block: "nearest", inline: "center" });
-  $("groups").addEventListener("click", e => {
-    const b = e.target.closest(".grp");
-    if (b) { st.sel = b.dataset.g; save(st); next(); }
-  });
-  $("reset").addEventListener("click", () => {
-    if ($("reset").dataset.armed) { st.right = {}; st.tried = {}; st.manual = []; save(st); renderSide(); delete $("reset").dataset.armed; $("reset").textContent = "Progress cleared"; return; }
-    $("reset").dataset.armed = 1; $("reset").textContent = "Click again to clear all progress";
-  });
 
-  $("topic").textContent = T[q.t] || "";
-  $("src").textContent = q.s;
-  $("q").innerHTML = q.q + (q.pre ? `<pre>${q.pre}</pre>` : "") + (q.x ? drawExec(q.x) : "") + (q.ops ? drawOps(q.ops) : "");
-  $("in").placeholder = q.pts ? "Write your answer… (Enter to check, Shift+Enter for a new line)"
-    : isMulti(q) ? "Separate the answers with commas… (Enter to check)" : "Your answer… (Enter to check)";
-  $("left").textContent = left == null ? "Linked question" : `${left} left in this round of “${GROUPS.find(g => g.id === st.sel).name}”`;
-  let done = false;
+  // Shows a card without reloading the page (a reload would drop Discord's activity parameters).
+  function show(c) {
+    cur = c; done = false; counted = false;
+    save(st);
+    const q = c.q;
+    $("topic").textContent = T[q.t] || "";
+    $("src").textContent = q.s;
+    $("q").innerHTML = q.q + (q.pre ? `<pre>${q.pre}</pre>` : "") + (q.x ? drawExec(q.x) : "") + (q.ops ? drawOps(q.ops) : "");
+    $("in").placeholder = q.pts ? "Write your answer… (Enter to check, Shift+Enter for a new line)"
+      : isMulti(q) ? "Separate the answers with commas… (Enter to check)" : "Your answer… (Enter to check)";
+    $("left").textContent = c.left == null ? "Linked question" : `${c.left} left in this round of “${GROUPS.find(g => g.id === st.sel).name}”`;
+    $("in").value = ""; $("in").disabled = false; $("check").disabled = false; $("check").classList.add("primary");
+    $("next").disabled = true; $("next").classList.remove("primary");
+    $("card").classList.remove("flipped");   // flips back to the front, which already shows the new question
+    $("in").focus();
+  }
+  function next() {
+    if (params.has("q")) { params.delete("q"); history.replaceState(null, "", location.pathname + (String(params) ? "?" + params : "")); }
+    show(draw(st));
+  }
   function check(e) {
     e && e.preventDefault();
     if (done) return;
     done = true;
-    const val = $("in").value, r = grade(q, val);
+    const { id, q } = cur, val = $("in").value, r = grade(q, val);
     st.tried[id] = 1;
     if (r.ok) st.right[id] = 1;
     save(st); renderSide();
+    game && game.then(g => g && g.answer(r.ok));
     $("verdict").textContent = !val.trim() ? "Skipped" : r.ok ? "✓ Correct" : "✗ Not quite";
     $("verdict").className = r.ok ? "ok" : "bad";
     $("override").hidden = r.ok || !val.trim();
+    $("override").textContent = "I was right, count it";
     $("yours").textContent = val.trim() || "(no answer)";
     $("ans").innerHTML = q.A;
     $("ans").style.fontWeight = q.A.length > 160 ? 400 : 600;
@@ -1222,9 +1239,69 @@ if (typeof document !== "undefined") {
     $("in").disabled = true; $("check").disabled = true; $("next").disabled = false; $("next").classList.add("primary"); $("check").classList.remove("primary");
     $("next").focus();
   }
+
+  // Inside Discord this page runs as an Activity: log in through Discord, then show everyone in this activity
+  // with their score, and a ✓ or ✗ on their avatar for a few seconds after each answer.
+  async function startGame() {
+    document.documentElement.classList.add("game");
+    $("players").hidden = false;
+    $("players").textContent = "Connecting to Discord…";
+    const clientId = document.querySelector('meta[name="discord-client-id"]')?.content;
+    if (!clientId) throw new Error("the server has no DISCORD_APP_ID");
+    const { DiscordSDK } = await import("./sdk.js");   // relative URLs work with and without Discord's /.proxy/ prefix
+    const sdk = new DiscordSDK(clientId);
+    await sdk.ready();
+    const { code } = await sdk.commands.authorize({ client_id: clientId, response_type: "code", state: "", prompt: "none", scope: ["identify"] });
+    const post = (url, body) => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+      .then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error(j.error || r.status))));
+    const { access_token, sid } = await post("api/token", { code });
+    await sdk.commands.authenticate({ access_token });
+    const room = sdk.instanceId;
+    const poll = () => fetch(`api/room?i=${encodeURIComponent(room)}&s=${sid}`).then(r => r.ok ? r.json() : null).then(l => l && renderPlayers(l), () => {});
+    poll(); setInterval(poll, 1500);
+    return { answer: ok => post("api/answer", { i: room, s: sid, ok }).then(poll, () => {}) };
+  }
+  function renderPlayers(list) {
+    const bar = $("players");
+    if (!bar.querySelector(".pl")) bar.textContent = "";
+    const ids = new Set(list.map(p => p.id));
+    bar.querySelectorAll(".pl").forEach(el => ids.has(el.dataset.id) || el.remove());
+    for (const p of list) {
+      let el = bar.querySelector(`.pl[data-id="${p.id}"]`);
+      if (!el) {
+        el = document.createElement("div");
+        el.className = "pl" + (p.me ? " me" : ""); el.dataset.id = p.id;
+        el.innerHTML = `<span class="av">${p.avatar ? `<img src="https://cdn.discordapp.com/avatars/${p.id}/${p.avatar}.png?size=64" alt="">` : escHtml((p.name[0] || "?").toUpperCase())}` +
+          `<b class="mark"></b></span><small class="nm">${escHtml(p.name)}</small><small class="sc"></small>`;
+        bar.append(el);
+      }
+      el.title = `${p.name}: ${p.right} right of ${p.answered}`;
+      el.querySelector(".sc").textContent = `${p.right} ✓ · ${p.answered}`;
+      const m = el.querySelector(".mark");
+      if (p.mark && m.dataset.at !== String(p.mark.at)) { m.dataset.at = p.mark.at; m.textContent = p.mark.ok ? "✓" : "✗"; m.className = "mark show " + (p.mark.ok ? "ok" : "bad"); }
+      if (!p.mark) m.classList.remove("show");
+    }
+  }
+  const game = params.has("frame_id") && params.has("instance_id")
+    ? startGame().catch(e => { $("players").textContent = "Could not connect to Discord: " + e.message; }) : null;
+
+  renderSide(); showUndo();
+  document.querySelector(".grp.sel").scrollIntoView({ block: "nearest", inline: "center" });
+  const linked = params.get("q"), lq = linked && card(linked);
+  show(lq ? { id: progressId(linked), q: lq, left: null } : draw(st));
+
+  $("undo").addEventListener("click", () => uncount(st.manual.length - 1));
+  $("groups").addEventListener("click", e => {
+    const b = e.target.closest(".grp");
+    if (b) { st.sel = b.dataset.g; renderSide(); next(); }
+  });
+  $("reset").addEventListener("click", () => {
+    if ($("reset").dataset.armed) { st.right = {}; st.tried = {}; st.manual = []; save(st); renderSide(); showUndo(); delete $("reset").dataset.armed; $("reset").textContent = "Progress cleared"; return; }
+    $("reset").dataset.armed = 1; $("reset").textContent = "Click again to clear all progress";
+  });
   $("override").addEventListener("click", () => {
-    if (counted) uncount(st.manual.findLastIndex(m => m.id === id));
-    else { st.manual.push({ id, prev: st.right[id] || 0 }); st.right[id] = 1; setCounted(true); save(st); renderSide(); showUndo(); }
+    if (counted) uncount(st.manual.findLastIndex(m => m.id === cur.id));
+    else { st.manual.push({ id: cur.id, prev: st.right[cur.id] || 0 }); st.right[cur.id] = 1; setCounted(true); save(st); renderSide(); showUndo(); }
     $("next").focus();
   });
   $("f").addEventListener("submit", check);

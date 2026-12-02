@@ -3,9 +3,14 @@
   "private": true,
   "scripts": {
     "start": "node server.mjs",
-    "test": "node check.mjs"
+    "test": "node check.mjs",
+    "build": "esbuild node_modules/@discord/embedded-app-sdk/output/index.mjs --bundle --format=esm --minify --outfile=sdk.js"
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2"
+  },
+  "devDependencies": {
+    "@discord/embedded-app-sdk": "^2.5.0",
+    "esbuild": "^0.28.2"
   }
 }
